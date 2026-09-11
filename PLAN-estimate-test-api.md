@@ -125,14 +125,17 @@ acceptance is recorded.
 
 #### Acceptance
 
-- [ ] CRE/ReM critical values and p-values are correct.
-- [ ] All three alternatives and invalid inputs are tested.
-- [ ] Targeted tests pass.
+- [x] CRE/ReM critical values and p-values are correct.
+- [x] All three alternatives and invalid inputs are tested.
+- [x] Targeted tests pass.
 
 #### Batch Review
 
-- **Result:** pending
-- **Timestamp:** pending
+- **Result:** passed
+- **Timestamp:** 2026-09-11T16:50:00-04:00
+- **Checks:** `devtools::test('.', filter = 'hypothesis-test')` passed with
+  18 expectations; generated `NAMESPACE`/`rerand_test.Rd` reviewed; `git diff
+  --check` passed.
 
 ### Batch 3: Internalize evaluation and revise documentation
 

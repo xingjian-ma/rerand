@@ -180,6 +180,30 @@
   as.numeric(integration_tol)
 }
 
+.validate_test_inputs <- function(estimate, null, alternative, alpha,
+                                  integration_tol) {
+  if (!inherits(estimate, "rerand_estimate")) {
+    stop("estimate must be a rerand_estimate object.", call. = FALSE)
+  }
+  if (length(null) != 1L || !is.numeric(null) || !is.finite(null)) {
+    stop("null must be one finite number.", call. = FALSE)
+  }
+  valid_alternatives <- c("greater", "less", "two.sided")
+  if (!is.character(alternative) || length(alternative) < 1L ||
+      anyNA(alternative) || any(!alternative %in% valid_alternatives) ||
+      (length(alternative) > 1L &&
+       !identical(alternative, valid_alternatives))) {
+    stop("alternative must be one of 'greater', 'less', or 'two.sided'.",
+         call. = FALSE)
+  }
+  if (length(alpha) != 1L || !is.numeric(alpha) || !is.finite(alpha) ||
+      alpha <= 0 || alpha >= 1) {
+    stop("alpha must be strictly between 0 and 1.", call. = FALSE)
+  }
+  .validate_integration_tol(integration_tol)
+  invisible(TRUE)
+}
+
 .validate_estimate_collection <- function(collection) {
   if (!inherits(collection, "rerand_estimate_collection")) {
     stop("estimates must be created with c.rerand_estimate().", call. = FALSE)
