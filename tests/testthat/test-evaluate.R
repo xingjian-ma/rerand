@@ -19,15 +19,16 @@ make_evaluation_inputs <- function() {
     dim = rerand_estimate(data, assignment, formula = Y ~ Z),
     lin = rerand_estimate(data, assignment, formula = Y ~ Z * (x1 + x2))
   )
-  list(data = data, estimates = estimates)
+  list(data = data, assignment = assignment, estimates = estimates)
 }
 
-test_that("evaluate reports finite-population error and interval coverage", {
+test_that("internal evaluation reports finite-population error and interval coverage", {
   inputs <- make_evaluation_inputs()
-  inferences <- lapply(inputs$estimates, rerand_inference)
-  comparison <- rerand_compare(c(dim = inferences$dim, lin = inferences$lin))
+  comparison <- rerand_compare(c(
+    dim = inputs$estimates$dim, lin = inputs$estimates$lin
+  ))
   potential <- inputs$data[, c("Y0", "Y1")]
-  evaluation <- rerand_evaluate(
+  evaluation <- rerand:::rerand_evaluate(
     comparison, potential,
     potential_outcomes = c(control = "Y0", treated = "Y1")
   )
@@ -39,29 +40,29 @@ test_that("evaluate reports finite-population error and interval coverage", {
   ) %in% names(evaluation$results)))
   expect_output(print(evaluation), "Rerandomization evaluation")
 
-  single <- rerand_evaluate(
-    inferences$dim, potential,
+  single <- rerand:::rerand_evaluate(
+    inputs$estimates$dim, potential,
     potential_outcomes = c(control = "Y0", treated = "Y1")
   )
   expect_equal(nrow(single$results), 1)
 
   expect_error(
-    rerand_evaluate(inputs$estimates$dim, potential,
-                    potential_outcomes = c(control = "Y0", treated = "Y1")),
-    "rerand_inference or rerand_compare"
+    rerand:::rerand_evaluate(inputs$assignment, potential,
+                             potential_outcomes = c(control = "Y0", treated = "Y1")),
+    "rerand_estimate or rerand_compare"
   )
   expect_error(
-    rerand_evaluate(inferences$dim, potential,
+    rerand:::rerand_evaluate(inputs$estimates$dim, potential,
                     potential_outcomes = c(control = "Y0", treated = "Y0")),
     "distinct"
   )
   expect_error(
-    rerand_evaluate(inferences$dim, potential[, 1, drop = FALSE],
+    rerand:::rerand_evaluate(inputs$estimates$dim, potential[, 1, drop = FALSE],
                     potential_outcomes = c(control = "Y0", treated = "Y1")),
     "exactly two"
   )
   expect_error(
-    rerand_evaluate(inferences$dim, potential[-1, ],
+    rerand:::rerand_evaluate(inputs$estimates$dim, potential[-1, ],
                     potential_outcomes = c(control = "Y0", treated = "Y1")),
     "one row"
   )

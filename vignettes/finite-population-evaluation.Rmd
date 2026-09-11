@@ -1,0 +1,71 @@
+---
+title: "Finite-population evaluation"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Finite-population evaluation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+This vignette shows how to validate rerandomization estimators in a simulated
+finite population. Potential outcomes are available here only because the
+example is a simulation; they are not required for estimation or testing.
+
+`rerand:::rerand_evaluate()` is an internal auxiliary helper for this
+finite-population validation workflow. It is intentionally not part of the
+public package API.
+
+## Simulate a finite population
+
+```{r simulate}
+library(rerand)
+
+set.seed(44)
+n <- 40L
+x1 <- rnorm(n)
+x2 <- rnorm(n)
+id <- paste0("u", seq_len(n))
+design_data <- data.frame(id = id, x1 = x1, x2 = x2)
+design <- rerand_design(
+  design_data, n_treat = n / 2, id = "id", accept_prob = 1
+)
+assignment <- rerand_assign(design, seed = 13)
+Y0 <- 0.4 * x1 + rnorm(n)
+Y1 <- Y0 + 1 + 0.3 * x2
+analysis_data <- data.frame(
+  id = id, Y = ifelse(assignment$Z == 1, Y1, Y0), Z = assignment$Z,
+  x1 = x1, x2 = x2
+)
+potential_data <- data.frame(Y0 = Y0, Y1 = Y1)
+```
+
+## Estimate and evaluate
+
+Each estimate stores its point estimate, standard error, and design-aware
+confidence interval. Named estimates can be compared directly.
+
+```{r estimate}
+dim_fit <- rerand_estimate(analysis_data, assignment, formula = Y ~ Z)
+lin_fit <- rerand_estimate(
+  analysis_data, assignment, formula = Y ~ Z * (x1 + x2)
+)
+comparison <- rerand_compare(c(dim = dim_fit, lin = lin_fit))
+comparison
+```
+
+For validation, pass the comparison and the two potential-outcome columns to
+the internal helper. The result reports error, squared error, and interval
+coverage for each estimator.
+
+```{r evaluate}
+evaluation <- rerand:::rerand_evaluate(
+  comparison,
+  potential_data,
+  potential_outcomes = c(control = "Y0", treated = "Y1")
+)
+evaluation
+```

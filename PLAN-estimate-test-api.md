@@ -144,15 +144,19 @@ acceptance is recorded.
 
 #### Acceptance
 
-- [ ] Evaluation is not exported or publicly documented.
-- [ ] Vignette explains and calls the internal helper.
-- [ ] README and NEWS reflect the new workflow.
-- [ ] Vignette and internal-evaluation tests pass.
+- [x] Evaluation is not exported or publicly documented.
+- [x] Vignette explains and calls the internal helper.
+- [x] README and NEWS reflect the new workflow.
+- [x] Vignette and internal-evaluation tests pass.
 
 #### Batch Review
 
-- **Result:** pending
-- **Timestamp:** pending
+- **Result:** passed
+- **Timestamp:** 2026-09-11T17:10:00-04:00
+- **Checks:** `devtools::test('.', filter = 'evaluate')` passed with 10
+  expectations; `NAMESPACE` has only the retained internal S3 registrations,
+  with no `rerand_evaluate` export or Rd page; README was regenerated from
+  `README.Rmd`; the vignette built successfully; `git diff --check` passed.
 
 ### Final Commit
 
