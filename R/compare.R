@@ -1,7 +1,6 @@
-# Internal inference collection and comparison helpers.
+# Internal estimate collection and comparison helpers.
 
-.inference_provenance <- function(inference) {
-  estimate <- inference$estimate
+.estimate_provenance <- function(estimate) {
   assignment <- estimate$assignment
   design <- assignment$design
   list(
@@ -16,54 +15,56 @@
   )
 }
 
-#' Combine inference objects for comparison
+#' Combine estimate objects for comparison
 #'
-#' @param ... Named `rerand_inference` objects.
+#' @param ... Named `rerand_estimate` objects.
 #' @param recursive Ignored; included for compatibility with the base generic.
-#' @return A named inference collection.
+#' @return A named estimate collection.
 #' @export
-c.rerand_inference <- function(..., recursive = FALSE) {
+c.rerand_estimate <- function(..., recursive = FALSE) {
   dots <- list(...)
-  if (length(dots) == 1L && inherits(dots[[1L]], "rerand_inference_collection")) {
+  if (length(dots) == 1L && inherits(dots[[1L]], "rerand_estimate_collection")) {
     return(dots[[1L]])
   }
-  .validate_inference_objects(dots)
+  .validate_estimate_objects(dots)
   object_names <- names(dots)
   if (is.null(object_names)) {
     object_names <- rep("", length(dots))
   }
-  result <- list(inferences = dots)
-  names(result$inferences) <- object_names
-  class(result) <- c("rerand_inference_collection", "list")
+  result <- list(estimates = dots)
+  names(result$estimates) <- object_names
+  class(result) <- c("rerand_estimate_collection", "list")
   result
 }
 
-#' Compare inference results from different estimators
+#' Compare estimates from different estimators
 #'
-#' @param inferences A named collection created with [c.rerand_inference()].
+#' @param estimates A named collection created with [c.rerand_estimate()].
 #' @return An object of class `rerand_compare`.
 #' @export
-rerand_compare <- function(inferences) {
-  inferences <- .validate_inference_collection(inferences)
-  reference <- .inference_provenance(inferences[[1L]])
-  levels <- vapply(inferences, function(x) x$level, numeric(1))
-  .validate_confidence_levels(levels)
-  for (inference in inferences[-1L]) {
+rerand_compare <- function(estimates) {
+  estimates <- .validate_estimate_collection(estimates)
+  reference <- .estimate_provenance(estimates[[1L]])
+  levels <- vapply(estimates, function(x) x$level, numeric(1))
+  if (any(abs(levels - levels[[1L]]) > 1e-12)) {
+    stop("estimates must use the same confidence level.", call. = FALSE)
+  }
+  for (estimate in estimates[-1L]) {
     .validate_provenance_compatible(
-      reference, .inference_provenance(inference)
+      reference, .estimate_provenance(estimate)
     )
   }
-  object_names <- names(inferences)
+  object_names <- names(estimates)
   table <- data.frame(
     method = object_names,
-    estimator = vapply(inferences, `[[`, character(1), "estimator"),
-    estimate = vapply(inferences, `[[`, numeric(1), "estimate_value"),
-    standard_error = vapply(inferences, `[[`, numeric(1), "standard_error"),
-    lower = vapply(inferences, function(x) x$interval[1L, 1L], numeric(1)),
-    upper = vapply(inferences, function(x) x$interval[1L, 2L], numeric(1)),
-    design_method = vapply(inferences, `[[`, character(1), "design_method"),
+    estimator = vapply(estimates, `[[`, character(1), "estimator"),
+    estimate = vapply(estimates, `[[`, numeric(1), "estimate"),
+    standard_error = vapply(estimates, `[[`, numeric(1), "standard_error"),
+    lower = vapply(estimates, function(x) x$interval[1L, 1L], numeric(1)),
+    upper = vapply(estimates, function(x) x$interval[1L, 2L], numeric(1)),
+    design_method = vapply(estimates, `[[`, character(1), "design_method"),
     reference_distribution = vapply(
-      inferences, `[[`, character(1), "reference_distribution"
+      estimates, `[[`, character(1), "reference_distribution"
     ),
     level = levels,
     row.names = object_names,
@@ -72,7 +73,7 @@ rerand_compare <- function(inferences) {
   )
   result <- list(
     results = table,
-    inferences = inferences,
+    estimates = estimates,
     level = levels[[1L]],
     design_method = reference$design_method,
     criterion_type = reference$criterion_type,
@@ -86,7 +87,7 @@ rerand_compare <- function(inferences) {
 
 #' @export
 print.rerand_compare <- function(x, ...) {
-  cat("Rerandomization inference comparison\n")
+  cat("Rerandomization estimate comparison\n")
   print(x$results, row.names = FALSE)
   invisible(x)
 }

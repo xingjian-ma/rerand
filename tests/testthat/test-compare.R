@@ -23,31 +23,34 @@ make_compare_inputs <- function(accept_prob = 1) {
   list(data = data, assignment = assignment, estimates = estimates)
 }
 
-test_that("compare combines compatible named inference objects", {
+test_that("compare combines compatible named estimate objects", {
   inputs <- make_compare_inputs()
-  inferences <- lapply(inputs$estimates, rerand_inference)
   collection <- c(
-    dim = inferences$dim, ancova = inferences$ancova, lin = inferences$lin
+    dim = inputs$estimates$dim, ancova = inputs$estimates$ancova,
+    lin = inputs$estimates$lin
   )
-  expect_s3_class(collection, "rerand_inference_collection")
+  expect_s3_class(collection, "rerand_estimate_collection")
   comparison <- rerand_compare(collection)
   expect_s3_class(comparison, "rerand_compare")
   expect_equal(comparison$results$method, c("dim", "ancova", "lin"))
   expect_equal(comparison$results$design_method, rep("cre", 3))
   expect_equal(nrow(comparison$results), 3)
-  expect_output(print(comparison), "Rerandomization inference comparison")
+  expect_output(print(comparison), "Rerandomization estimate comparison")
 
-  expect_error(rerand_compare(c(inferences$dim, inferences$ancova)), "named")
-  expect_error(rerand_compare(c(dim = inferences$dim)), "at least two")
-  different_level <- rerand_inference(inputs$estimates$ancova, level = 0.9)
   expect_error(
-    rerand_compare(c(dim = inferences$dim, ancova = different_level)),
+    rerand_compare(c(inputs$estimates$dim, inputs$estimates$ancova)), "named"
+  )
+  expect_error(rerand_compare(c(dim = inputs$estimates$dim)), "at least two")
+  different_level <- rerand_estimate(
+    inputs$data, inputs$assignment, formula = Y ~ Z + x1 + x2, level = 0.9
+  )
+  expect_error(
+    rerand_compare(c(dim = inputs$estimates$dim, ancova = different_level)),
     "same confidence level"
   )
   rem_inputs <- make_compare_inputs(accept_prob = 0.2)
-  rem <- rerand_inference(rem_inputs$estimates$dim)
   expect_error(
-    rerand_compare(c(cre = inferences$dim, rem = rem)),
+    rerand_compare(c(cre = inputs$estimates$dim, rem = rem_inputs$estimates$dim)),
     "provenance"
   )
 })

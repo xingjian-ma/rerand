@@ -13,7 +13,9 @@ rerand_estimate(
   covariates = NULL,
   estimator = NULL,
   treated = NULL,
-  se_type = NULL
+  se_type = NULL,
+  level = 0.95,
+  integration_tol = 1e-08
 )
 }
 \arguments{
@@ -37,6 +39,11 @@ mode.}
 
 \item{se_type}{DIM standard error: \code{"neyman"} or \code{"ding"}; regression
 estimators use \code{"hc2"}.}
+
+\item{level}{Confidence level for the design-aware interval, strictly between
+0 and 1.}
+
+\item{integration_tol}{Relative tolerance for the ReM interval calculation.}
 }
 \value{
 An object of class \code{rerand_estimate}.

@@ -2,16 +2,16 @@
 % Please edit documentation in R/compare.R
 \name{rerand_compare}
 \alias{rerand_compare}
-\title{Compare inference results from different estimators}
+\title{Compare estimates from different estimators}
 \usage{
-rerand_compare(inferences)
+rerand_compare(estimates)
 }
 \arguments{
-\item{inferences}{A named collection created with \code{\link[=c.rerand_inference]{c.rerand_inference()}}.}
+\item{estimates}{A named collection created with \code{\link[=c.rerand_estimate]{c.rerand_estimate()}}.}
 }
 \value{
 An object of class \code{rerand_compare}.
 }
 \description{
-Compare inference results from different estimators
+Compare estimates from different estimators
 }

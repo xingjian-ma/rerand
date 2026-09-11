@@ -1,12 +1,12 @@
-make_inference_data <- function(accept_prob = 1) {
+make_interval_data <- function(accept_prob = 1) {
   set.seed(12)
   n <- 40L
   x1 <- rnorm(n)
   x2 <- rnorm(n)
   id <- paste0("u", seq_len(n))
-  design_data <- data.frame(id = id, x1 = x1, x2 = x2)
   design <- rerand_design(
-    design_data, n_treat = n / 2, id = "id", accept_prob = accept_prob
+    data.frame(id = id, x1 = x1, x2 = x2), n_treat = n / 2,
+    id = "id", accept_prob = accept_prob
   )
   assignment <- rerand_assign(design, seed = 21)
   Y0 <- 0.5 * x1 + rnorm(n)
@@ -18,8 +18,8 @@ make_inference_data <- function(accept_prob = 1) {
   list(data = data, assignment = assignment)
 }
 
-test_that("inference uses design-aware references and validates levels", {
-  cre <- make_inference_data(accept_prob = 1)
+test_that("estimate includes design-aware confidence intervals", {
+  cre <- make_interval_data()
   cre_estimates <- list(
     dim = rerand_estimate(cre$data, cre$assignment, formula = Y ~ Z),
     ancova = rerand_estimate(
@@ -30,16 +30,14 @@ test_that("inference uses design-aware references and validates levels", {
     )
   )
   for (estimate in cre_estimates) {
-    inference <- rerand_inference(estimate)
-    expect_s3_class(inference, "rerand_inference")
-    expect_equal(inference$design_method, "cre")
-    expect_equal(inference$reference_distribution, "normal")
-    expect_equal(inference$critical_value, stats::qnorm(0.975))
-    expect_equal(confint(inference), inference$interval)
-    expect_true(all(is.finite(inference$interval)))
+    expect_s3_class(estimate, "rerand_estimate")
+    expect_equal(estimate$reference_distribution, "normal")
+    expect_equal(estimate$critical_value, stats::qnorm(0.975))
+    expect_equal(confint(estimate), estimate$interval)
+    expect_true(all(is.finite(estimate$interval)))
   }
 
-  rem <- make_inference_data(accept_prob = 0.2)
+  rem <- make_interval_data(accept_prob = 0.2)
   rem_estimates <- list(
     dim = rerand_estimate(rem$data, rem$assignment, formula = Y ~ Z),
     ancova = rerand_estimate(
@@ -50,20 +48,26 @@ test_that("inference uses design-aware references and validates levels", {
     )
   )
   for (estimate in rem_estimates) {
-    inference <- rerand_inference(estimate)
-    expect_equal(inference$design_method, "rem")
-    expect_equal(inference$reference_distribution, "rem")
-    expect_true(is.finite(inference$R2_hat))
-    expect_true(is.finite(inference$critical_value))
-    expect_true(all(is.finite(inference$interval)))
-    expect_equal(inference$standard_error, estimate$unadjusted_standard_error)
+    expect_equal(estimate$reference_distribution, "rem")
+    expect_true(is.finite(estimate$R2_hat))
+    expect_true(is.finite(estimate$critical_value))
+    expect_true(all(is.finite(estimate$interval)))
   }
+})
 
-  estimate <- cre_estimates$dim
-  expect_error(rerand_inference(cre$assignment), "rerand_estimate")
-  expect_error(rerand_inference(estimate, level = 1), "level")
-  expect_error(confint(rerand_inference(estimate), level = 0.9), "fixed")
+test_that("estimate fixes the confidence level", {
+  inputs <- make_interval_data()
+  estimate <- rerand_estimate(
+    inputs$data, inputs$assignment, formula = Y ~ Z, level = 0.9
+  )
+  expect_equal(estimate$level, 0.9)
+  expect_error(confint(estimate, level = 0.95), "fixed")
+  expect_error(rerand_estimate(
+    inputs$data, inputs$assignment, formula = Y ~ Z, level = 1
+  ), "level")
+})
 
+test_that("simulation quantile preserves the random seed", {
   criterion <- rerand_design(
     data.frame(x1 = rnorm(20), x2 = rnorm(20)),
     n_treat = 10, accept_prob = 0.2

@@ -1,6 +1,6 @@
 ---
 task: "estimate-test-api"
-status: planned
+status: in_progress
 created: "2026-09-11"
 updated: "2026-09-11"
 ---
@@ -104,16 +104,19 @@ acceptance is recorded.
 
 #### Acceptance
 
-- [ ] CRE/ReM DIM, ANCOVA, and Lin estimates expose point estimate, standard
+- [x] CRE/ReM DIM, ANCOVA, and Lin estimates expose point estimate, standard
   error, and interval.
-- [ ] `confint()` returns the fixed interval and rejects another level.
-- [ ] Comparison accepts named estimate objects.
-- [ ] Targeted tests pass.
+- [x] `confint()` returns the fixed interval and rejects another level.
+- [x] Comparison accepts named estimate objects.
+- [x] Targeted tests pass.
 
 #### Batch Review
 
-- **Result:** pending
-- **Timestamp:** pending
+- **Result:** passed
+- **Timestamp:** 2026-09-11T16:45:00-04:00
+- **Checks:** `devtools::test('.', filter = 'estimate-interval|compare')`
+  passed with 42 expectations; obsolete inference references are absent from
+  Batch 1 sources and generated interface files; `git diff --check` passed.
 
 ### Batch 2: Add hypothesis testing
 

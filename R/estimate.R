@@ -18,12 +18,18 @@
 #' @param treated Treated level for a nonnumeric treatment column.
 #' @param se_type DIM standard error: `"neyman"` or `"ding"`; regression
 #'   estimators use `"hc2"`.
+#' @param level Confidence level for the design-aware interval, strictly between
+#'   0 and 1.
+#' @param integration_tol Relative tolerance for the ReM interval calculation.
 #' @return An object of class `rerand_estimate`.
 #' @export
 rerand_estimate <- function(data, assignment, formula = NULL, outcome = NULL,
                             treatment = NULL, covariates = NULL,
-                            estimator = NULL, treated = NULL, se_type = NULL) {
+                            estimator = NULL, treated = NULL, se_type = NULL,
+                            level = 0.95, integration_tol = 1e-8) {
   .validate_data_frame(data)
+  .validate_confidence_level(level)
+  .validate_integration_tol(integration_tol)
   selector_supplied <- !is.null(outcome) || !is.null(treatment) ||
     !is.null(covariates) || !is.null(estimator)
   if (!is.null(formula)) {
@@ -66,7 +72,7 @@ rerand_estimate <- function(data, assignment, formula = NULL, outcome = NULL,
     estimate <- .estimate_lin(parsed$Y_obs, assignment_z, analysis_X)
     sample_stats <- NULL
   }
-  .estimate_result(
+  result <- .estimate_result(
     estimate = estimate, estimator = parsed$estimator,
     sample_stats = sample_stats, criterion = criterion, se_type = se_type,
     formula = if (is.null(formula)) NULL else formula,
@@ -74,6 +80,21 @@ rerand_estimate <- function(data, assignment, formula = NULL, outcome = NULL,
     assignment = assignment, data = data,
     analysis_covariates = if (is.null(analysis_X)) character() else colnames(analysis_X)
   )
+  reference <- .estimate_reference(result)
+  critical_value <- .reference_quantile(
+    reference, probability = (1 + level) / 2,
+    integration_tol = integration_tol
+  )
+  result$level <- as.numeric(level)
+  result$reference_distribution <- reference$distribution
+  result$critical_value <- as.numeric(critical_value)
+  result$R2_hat <- reference$R2_hat
+  result$interval <- matrix(
+    result$estimate + c(-1, 1) * critical_value * reference$scale,
+    nrow = 1L,
+    dimnames = list("treatment", c("lower", "upper"))
+  )
+  result
 }
 
 .covariance <- function(X, tol = 1e-10) {
@@ -171,6 +192,8 @@ print.rerand_estimate <- function(x, ...) {
   cat("  estimate:      ", format(x$estimate), "\n", sep = "")
   cat("  ", toupper(x$se_type), " SE: ", format(x$standard_error), "\n",
       sep = "")
+  cat("  interval:      [", format(x$interval[1L, 1L]), ", ",
+      format(x$interval[1L, 2L]), "]\n", sep = "")
   cat("  design method: ", x$design_method, "\n", sep = "")
   invisible(x)
 }
@@ -181,6 +204,8 @@ summary.rerand_estimate <- function(object, ...) {
     "estimate", "standard_error", "se_type", "estimator",
     "design_method", "criterion_type", "accept_prob", "threshold"
   )]
+  result$level <- object$level
+  result$interval <- object$interval
   class(result) <- c("summary.rerand_estimate", "list")
   result
 }
@@ -200,6 +225,20 @@ coef.rerand_estimate <- function(object, ...) {
 vcov.rerand_estimate <- function(object, ...) {
   matrix(object$standard_error^2, nrow = 1L, ncol = 1L,
          dimnames = list("treatment", "treatment"))
+}
+
+#' @export
+confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
+  if (!missing(parm) && !identical(parm, "treatment")) {
+    stop("Only the treatment coefficient is available.", call. = FALSE)
+  }
+  if (!is.null(level)) {
+    .validate_confidence_level(level)
+    if (!isTRUE(all.equal(as.numeric(level), object$level))) {
+      stop("level is fixed when the estimate object is created.", call. = FALSE)
+    }
+  }
+  object$interval
 }
 
 # Internal data and formula preparation helpers.

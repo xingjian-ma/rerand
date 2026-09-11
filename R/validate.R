@@ -162,39 +162,55 @@
   invisible(data)
 }
 
-.validate_inference_inputs <- function(estimate, level, integration_tol) {
-  if (!inherits(estimate, "rerand_estimate")) {
-    stop("estimate must be a rerand_estimate object.", call. = FALSE)
-  }
+.validate_confidence_level <- function(level) {
   if (length(level) != 1L || !is.numeric(level) || !is.finite(level) ||
       level <= 0 || level >= 1) {
     stop("level must be strictly between 0 and 1.", call. = FALSE)
   }
+  as.numeric(level)
+}
+
+.validate_integration_tol <- function(integration_tol) {
   if (length(integration_tol) != 1L || !is.numeric(integration_tol) ||
       !is.finite(integration_tol) || integration_tol <= 0 ||
       integration_tol >= 1) {
     stop("integration_tol must be a finite number strictly between 0 and 1.",
          call. = FALSE)
   }
-  invisible(TRUE)
+  as.numeric(integration_tol)
 }
 
-.validate_inference_collection <- function(collection) {
-  if (!inherits(collection, "rerand_inference_collection")) {
-    stop("inferences must be created with c.rerand_inference().", call. = FALSE)
+.validate_estimate_collection <- function(collection) {
+  if (!inherits(collection, "rerand_estimate_collection")) {
+    stop("estimates must be created with c.rerand_estimate().", call. = FALSE)
   }
-  inferences <- collection$inferences
-  if (!is.list(inferences) || length(inferences) < 2L ||
-      any(!vapply(inferences, inherits, logical(1), "rerand_inference"))) {
-    stop("at least two rerand_inference objects are required.", call. = FALSE)
+  estimates <- collection$estimates
+  if (!is.list(estimates) || length(estimates) < 2L ||
+      any(!vapply(estimates, inherits, logical(1), "rerand_estimate"))) {
+    stop("at least two rerand_estimate objects are required.", call. = FALSE)
   }
-  object_names <- names(inferences)
+  object_names <- names(estimates)
   if (is.null(object_names) || anyNA(object_names) || any(!nzchar(object_names)) ||
       anyDuplicated(object_names)) {
-    stop("inferences must be named with unique, non-empty method names.",
+    stop("estimates must be named with unique, non-empty method names.",
          call. = FALSE)
   }
-  inferences
+  estimates
+}
+
+.validate_estimate_objects <- function(dots) {
+  if (length(dots) == 0L || any(!vapply(dots, inherits, logical(1),
+                                        "rerand_estimate"))) {
+    stop("all objects must be rerand_estimate objects.", call. = FALSE)
+  }
+  invisible(dots)
+}
+
+.validate_confidence_levels <- function(levels) {
+  if (any(abs(levels - levels[[1L]]) > 1e-12)) {
+    stop("estimates must use the same confidence level.", call. = FALSE)
+  }
+  invisible(levels)
 }
 
 .validate_provenance_compatible <- function(reference, candidate) {
@@ -202,26 +218,11 @@
               "accept_prob", "threshold", "n_treat")
   for (field in fields) {
     if (!isTRUE(all.equal(reference[[field]], candidate[[field]]))) {
-      stop("inference objects must share assignment and design provenance.",
+      stop("estimate objects must share assignment and design provenance.",
            call. = FALSE)
     }
   }
   invisible(TRUE)
-}
-
-.validate_inference_objects <- function(dots) {
-  if (length(dots) == 0L || any(!vapply(dots, inherits, logical(1),
-                                        "rerand_inference"))) {
-    stop("all objects must be rerand_inference objects.", call. = FALSE)
-  }
-  invisible(dots)
-}
-
-.validate_confidence_levels <- function(levels) {
-  if (any(abs(levels - levels[[1L]]) > 1e-12)) {
-    stop("inference objects must use the same confidence level.", call. = FALSE)
-  }
-  invisible(levels)
 }
 
 .validate_criterion_inputs <- function(accept_prob = NULL, threshold = NULL,
