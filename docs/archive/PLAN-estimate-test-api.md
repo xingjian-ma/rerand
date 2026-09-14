@@ -190,23 +190,27 @@ convention.
 
 ### Batch 3: Internalize evaluation and revise documentation
 
-- **Commit:** `docs: move evaluation guidance to vignette`
+- **Commit:** `d42821e docs: document the assignment-first pipeline`
 - **Scope:** Remove evaluation export/docs, add vignette, and update README/NEWS.
 
 #### Acceptance
 
 - [x] Evaluation is not exported or publicly documented.
-- [ ] Evaluation accepts estimates and tests and produces matched theoretical
+- [x] Evaluation accepts estimates and tests and produces matched theoretical
   comparisons without error or coverage fields.
-- [ ] Theoretical variances and ReM reference quantities follow the matching
+- [x] Theoretical variances and ReM reference quantities follow the matching
   finite-population asymptotic formulas.
-- [ ] The vignette demonstrates the complete runnable pipeline and each output.
-- [ ] Internal-evaluation tests pass.
+- [x] The vignette demonstrates the complete runnable pipeline and each output.
+- [x] Internal-evaluation tests pass.
 
 #### Batch Review
 
-- **Result:** pending amendment implementation
-- **Timestamp:** pending
+- **Result:** passed
+- **Timestamp:** 2026-09-14T16:49:14-04:00
+- **Checks:** Full test suite passed with 203 expectations; `devtools::document('.')`,
+  README regeneration, `R CMD build .` (including vignette construction), and
+  `git diff --check` passed. Commit `d42821e` was reviewed and approved by the
+  user.
 
 ### Final Commit
 
@@ -219,11 +223,16 @@ convention.
 
 #### Automatic Review
 
-- **Result:** pending amendment implementation
-- **Timestamp:** pending
+- **Result:** passed with one NOTE
+- **Timestamp:** 2026-09-14T16:54:54-04:00
+- **Checks:** `R CMD check .` completed with exit code 0 but reported
+  source-tree warnings caused by generated build/check artifacts. The clean
+  archive check, `R CMD check rerand_0.0.0.9000.tar.gz`, completed with exit
+  code 0; all checks passed and the only NOTE reported the `.git` directory in
+  the source archive.
 
 #### User Review
 
-- **Result:** pending
-- **Timestamp:** pending
-- **Approved Commit SHA:** pending
+- **Result:** approved
+- **Timestamp:** 2026-09-14T16:49:14-04:00
+- **Approved Commit SHA:** d42821e
