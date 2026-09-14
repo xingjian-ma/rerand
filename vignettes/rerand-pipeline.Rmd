@@ -1,0 +1,176 @@
+---
+title: "rerand: an end-to-end workflow"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{rerand: an end-to-end workflow}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+editor_options: 
+  markdown: 
+    wrap: 72
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This vignette follows the finite-population data-generating structure
+used in the accompanying manuscript. It constructs centered covariates
+and both potential outcomes before drawing one accepted rerandomization
+assignment.
+
+The internal `rerand:::rerand_evaluate()` helper is available only when
+both potential outcomes are known, as in a simulation. It compares the
+observed estimate or test with its finite-population asymptotic
+theoretical counterpart. It is not part of the public package API.
+
+## Generate a finite population
+
+The potential outcomes share a control residual and have an additional
+treatment-effect residual:
+
+$$
+Y_i(0) = \boldsymbol{X}_i^\mathsf{T}\boldsymbol{\beta}_0 + \varepsilon_i,
+\qquad
+Y_i(1) = \tau + \boldsymbol{X}_i^\mathsf{T}\boldsymbol{\beta}_1 +
+\varepsilon_i + \eta_i.
+$$
+
+```{r population}
+library(rerand)
+
+set.seed(20260913)
+n <- 200L
+K <- 3L
+X <- scale(matrix(rnorm(n * K), ncol = K), center = TRUE, scale = FALSE)
+colnames(X) <- paste0("x", seq_len(K))
+id <- paste0("unit-", seq_len(n))
+
+beta_control <- c(0.5, -0.3, 0.2)
+beta_treated <- c(0.7, -0.1, 0.1)
+tau <- 1
+epsilon_control <- rnorm(n)
+treatment_effect_residual <- rnorm(n, sd = 0.5)
+
+Y0 <- as.numeric(X %*% beta_control + epsilon_control)
+Y1 <- as.numeric(
+  tau + X %*% beta_treated + epsilon_control + treatment_effect_residual
+)
+potential_data <- data.frame(Y0 = Y0, Y1 = Y1)
+mean(potential_data$Y1 - potential_data$Y0)
+```
+
+The final expression is the finite-population `estimand`; it is fixed
+before assignment.
+
+## Construct a ReM design and accepted assignment
+
+```{r design-and-assignment}
+design_data <- data.frame(id = id, X)
+design <- rerand_design(
+  design_data,
+  n_treat = n / 2,
+  formula = ~ x1 + x2 + x3,
+  id = "id",
+  accept_prob = 0.1
+)
+assignment <- rerand_assign(design, seed = 20260914)
+
+design
+assignment
+```
+
+## Reveal outcomes and fit all estimators
+
+```{r estimation}
+observed_y <- ifelse(assignment$Z == 1, Y1, Y0)
+
+dim_fit <- rerand_estimate(assignment, observed_y, formula = Y ~ Z)
+ancova_fit <- rerand_estimate(
+  assignment, observed_y, formula = Y ~ Z + x1 + x2 + x3
+)
+lin_fit <- rerand_estimate(
+  assignment, observed_y, formula = Y ~ Z * (x1 + x2 + x3)
+)
+
+dim_fit
+ancova_fit
+lin_fit
+```
+
+Each estimate contains its point estimate, estimated standard error, and
+design-aware interval. The estimate collection remains useful for
+comparing the observed analyses.
+
+```{r intervals-and-comparison}
+confint(dim_fit)
+confint(ancova_fit)
+confint(lin_fit)
+
+rerand_compare(c(dim = dim_fit, ancova = ancova_fit, lin = lin_fit))
+```
+
+## Test the estimand
+
+`rerand_test()` uses the accepted design's reference distribution. Under
+ReM, this is the rerandomization mixture distribution.
+
+```{r tests}
+dim_test <- rerand_test(dim_fit, null = 0, alternative = "two.sided")
+lin_test <- rerand_test(lin_fit, null = 0, alternative = "two.sided")
+
+dim_test
+lin_test
+```
+
+## Compare with finite-population theoretical quantities
+
+For an estimate input, the internal helper compares the observed point
+estimate, estimated variance, and stored interval with the matching
+finite-population asymptotic theoretical quantities. The ReM theoretical
+result uses the true finite-population mixture parameter rather than its
+sample estimate. The output has `estimated` and `theoretical` rows, with a
+shared `point_estimate` column.
+
+```{r estimate-theoretical}
+dim_theoretical <- rerand:::rerand_evaluate(
+  dim_fit,
+  potential_data,
+  potential_outcomes = c(control = "Y0", treated = "Y1")
+)
+ancova_theoretical <- rerand:::rerand_evaluate(
+  ancova_fit,
+  potential_data,
+  potential_outcomes = c(control = "Y0", treated = "Y1")
+)
+lin_theoretical <- rerand:::rerand_evaluate(
+  lin_fit,
+  potential_data,
+  potential_outcomes = c(control = "Y0", treated = "Y1")
+)
+
+dim_theoretical
+ancova_theoretical
+lin_theoretical
+```
+
+For a test input, it compares the stored statistic, critical value,
+p-value, and decision with a theoretical test constructed from the same
+null, alternative, and significance level. Its output again uses `estimated`
+and `theoretical` rows.
+
+```{r test-theoretical}
+dim_test_theoretical <- rerand:::rerand_evaluate(
+  dim_test,
+  potential_data,
+  potential_outcomes = c(control = "Y0", treated = "Y1")
+)
+lin_test_theoretical <- rerand:::rerand_evaluate(
+  lin_test,
+  potential_data,
+  potential_outcomes = c(control = "Y0", treated = "Y1")
+)
+
+dim_test_theoretical
+lin_test_theoretical
+```

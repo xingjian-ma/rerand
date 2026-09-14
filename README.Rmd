@@ -58,25 +58,28 @@ randomization (`accept_prob = 1`).
 
 ## Estimation
 
-The public estimate data must be a complete data frame containing the observed
-outcome, treatment, and any adjustment covariates. Formula mode derives the
-estimator:
+`rerand_estimate()` takes the realized assignment as its first argument. It
+uses the assignment's design data and treatment indicator automatically; supply
+the observed outcome only when it is not already a design-data column. Formula
+mode derives the estimator:
 
 ```{r, eval = FALSE}
 Y0 <- 0.1 * covariates$age + rnorm(100)
 Y1 <- Y0 + 1
-analysis_data <- covariates
-analysis_data$Z <- assignment$Z
-analysis_data$Y <- ifelse(analysis_data$Z == 1, Y1, Y0)
+observed_y <- ifelse(assignment$Z == 1, Y1, Y0)
 
-dim_fit <- rerand_estimate(analysis_data, assignment, formula = Y ~ Z)
+dim_fit <- rerand_estimate(assignment, observed_y, formula = Y ~ Z)
 ancova_fit <- rerand_estimate(
-  analysis_data, assignment, formula = Y ~ Z + age
+  assignment, observed_y, formula = Y ~ Z + age
 )
 lin_fit <- rerand_estimate(
-  analysis_data, assignment, formula = Y ~ Z * (age + site)
+  assignment, observed_y, formula = Y ~ Z * (age + site)
 )
 ```
+
+To retain an outcome already present in the input to `rerand_design()`, use its
+`formula` argument to select only the pretreatment design covariates; the full
+input data, including the outcome, remains available from the assignment.
 
 `Y ~ Z` is difference-in-means (DIM), `Y ~ Z + x` is additive ANCOVA, and
 `Y ~ Z * (x1 + x2)` is Lin's fully interacted estimator. Alternatively, use
@@ -98,7 +101,7 @@ rerand_test(dim_fit, alternative = "two.sided")
 comparison <- rerand_compare(c(dim = dim_fit, lin = lin_fit))
 ```
 
-For finite-population validation, see the package vignette
-`vignette("finite-population-evaluation", package = "rerand")`. It documents
-an internal auxiliary helper for simulation and verification; it is not part of
-the public package API.
+For an end-to-end workflow, see the package vignette
+`vignette("rerand-pipeline", package = "rerand")`. It includes an internal
+finite-population theoretical evaluation helper for simulation and verification;
+that helper is not part of the public package API.

@@ -2,7 +2,7 @@
 task: "estimate-test-api"
 status: in_progress
 created: "2026-09-11"
-updated: "2026-09-11"
+updated: "2026-09-14"
 ---
 
 # Estimate, test, and evaluation API plan
@@ -41,7 +41,7 @@ workflow makes estimates self-contained and adds design-aware asymptotic tests.
 |---|---|---|
 | Estimate migration | `R/estimate.R`, `R/inference.R` | Move interval construction and remove inference objects. |
 | Test and comparison | `R/hypothesis_test.R`, `R/compare.R`, `R/validate.R` | Add tests and compare estimate collections. |
-| Evaluation/docs | `R/evaluate.R`, `vignettes/finite-population-evaluation.Rmd`, `README.Rmd` | Internalize evaluation and document auxiliary use. |
+| Evaluation/docs | `R/evaluate.R`, `vignettes/rerand-pipeline.Rmd`, `README.Rmd` | Internalize evaluation and document the package pipeline. |
 
 ### Worktree and Branch
 
@@ -89,6 +89,57 @@ workflow makes estimates self-contained and adds design-aware asymptotic tests.
 
 The task is complete when all batches are accepted, reviewed, and the final
 acceptance is recorded.
+
+## 5. Approved amendment: theoretical evaluation
+
+Approved by the user on 2026-09-13. This amendment replaces the Batch 3
+evaluation-output definition.
+
+- `rerand_evaluate()` remains internal, but accepts a `rerand_estimate` or a
+  `rerand_test` object, rather than a comparison object.
+- It computes the finite-population `estimand` and the design- and
+  estimator-specific finite-population asymptotic variance from the mapped
+  potential outcomes.
+- For an estimate input, it compares the observed point estimate, estimated
+  variance, and stored interval with their theoretical counterparts. For a test
+  input, it compares the stored test summary with a theoretical test that uses
+  the finite-population asymptotic variance and, under ReM, the theoretical mixture
+  parameter.
+- Estimate and test comparisons are displayed as `estimated` and `theoretical`
+  rows. Their shared point-estimate column is named `point_estimate`.
+- Remove signed, absolute, and squared errors and the single-run coverage
+  indicator. `rerand_test()` retains its input estimate internally so a theoretical
+  test can be evaluated from the test object alone.
+- The finite-population variance is asymptotic, not an exact enumeration of
+  accepted assignments.
+- Rename and rewrite the vignette as a runnable end-to-end package pipeline using the manuscript's
+  centered-covariate and potential-outcome data-generating structure. It shows
+  design, assignment, DIM/ANCOVA/Lin estimates, intervals, tests, and both
+  estimate- and test-level theoretical comparisons.
+- Do not create a commit before the user reviews these changes.
+
+## 6. Approved amendment: assignment-first estimation
+
+Approved by the user on 2026-09-14. This amendment replaces the estimate-input
+convention.
+
+- `rerand_estimate()` takes a `rerand_assignment` as its required first
+  argument and obtains design data and the realized treatment assignment from
+  it internally.
+- Its optional second argument, `outcome`, supports four user-facing cases:
+  a stored outcome used by formula mode, a stored outcome selected by name,
+  an observed numeric outcome supplied to formula mode, or an observed numeric
+  outcome supplied to selector mode.
+- A numeric `outcome` is attached only to the function's internal analysis data;
+  `rerand_estimate()` must not mutate the assignment object.
+- Formula mode derives the temporary outcome-column name from the formula's
+  left-hand side. Selector mode retains the existing character-column selector
+  behavior; a numeric outcome is used directly.
+- Existing `treatment`, `covariates`, `estimator`, and `treated` selector-mode
+  semantics remain available. The realized assignment remains authoritative and
+  any supplied treatment column is validated against it.
+- Update the pipeline vignette, documentation, and estimate-dependent tests to
+  use the assignment-first interface. Do not create a commit before user review.
 
 ## Commit Flow
 
@@ -145,18 +196,17 @@ acceptance is recorded.
 #### Acceptance
 
 - [x] Evaluation is not exported or publicly documented.
-- [x] Vignette explains and calls the internal helper.
-- [x] README and NEWS reflect the new workflow.
-- [x] Vignette and internal-evaluation tests pass.
+- [ ] Evaluation accepts estimates and tests and produces matched theoretical
+  comparisons without error or coverage fields.
+- [ ] Theoretical variances and ReM reference quantities follow the matching
+  finite-population asymptotic formulas.
+- [ ] The vignette demonstrates the complete runnable pipeline and each output.
+- [ ] Internal-evaluation tests pass.
 
 #### Batch Review
 
-- **Result:** passed
-- **Timestamp:** 2026-09-11T17:10:00-04:00
-- **Checks:** `devtools::test('.', filter = 'evaluate')` passed with 10
-  expectations; `NAMESPACE` has only the retained internal S3 registrations,
-  with no `rerand_evaluate` export or Rd page; README was regenerated from
-  `README.Rmd`; the vignette built successfully; `git diff --check` passed.
+- **Result:** pending amendment implementation
+- **Timestamp:** pending
 
 ### Final Commit
 
@@ -164,11 +214,12 @@ acceptance is recorded.
 
 - [ ] All batches are complete, reviewed, and recorded.
 - [ ] Documentation and Rcpp attribute generation succeed.
-- [ ] `R CMD build .`, `R CMD check .`, and `git diff --check` pass.
+- [ ] `R CMD build .`, archive `R CMD check` (with vignette construction), and
+  `git diff --check` pass.
 
 #### Automatic Review
 
-- **Result:** pending
+- **Result:** pending amendment implementation
 - **Timestamp:** pending
 
 #### User Review
