@@ -1,4 +1,4 @@
-#' Estimate an average treatment effect from complete data and an assignment
+#' Estimate an average treatment effect from a realized assignment
 #'
 #' @description
 #' Formula mode derives the estimator from the right-hand side: `Y ~ Z` is
@@ -6,11 +6,13 @@
 #' `Y ~ Z * (x1 + x2)` is Lin's fully interacted estimator. Selector mode uses
 #' string column names and an explicit `estimator`.
 #'
-#' @param data Complete data frame containing the observed outcome, treatment,
-#'   and covariates.
 #' @param assignment A `rerand_assignment` object created by [rerand_assign()].
+#' @param outcome Optional observed outcome. In formula mode, a numeric vector
+#'   is added to the assignment data under the formula response name. In selector
+#'   mode, a character scalar selects an existing outcome column and a numeric
+#'   vector is used directly. When `NULL`, formula mode obtains its response
+#'   from the assignment data.
 #' @param formula Optional canonical two-sided formula.
-#' @param outcome Outcome column name for selector mode.
 #' @param treatment Treatment column name for selector mode.
 #' @param covariates Optional adjustment covariate column names for selector
 #'   mode.
@@ -23,26 +25,35 @@
 #' @param integration_tol Relative tolerance for the ReM interval calculation.
 #' @return An object of class `rerand_estimate`.
 #' @export
-rerand_estimate <- function(data, assignment, formula = NULL, outcome = NULL,
+rerand_estimate <- function(assignment, outcome = NULL, formula = NULL,
                             treatment = NULL, covariates = NULL,
                             estimator = NULL, treated = NULL, se_type = NULL,
                             level = 0.95, integration_tol = 1e-8) {
-  .validate_data_frame(data)
+  .validate_estimate_assignment(assignment)
   .validate_confidence_level(level)
   .validate_integration_tol(integration_tol)
-  selector_supplied <- !is.null(outcome) || !is.null(treatment) ||
-    !is.null(covariates) || !is.null(estimator)
+  data <- as.data.frame(assignment)
+  outcome_expression <- substitute(outcome)
+  selector_supplied <- !is.null(treatment) || !is.null(covariates) ||
+    !is.null(estimator) || is.character(outcome)
   if (!is.null(formula)) {
     if (selector_supplied) {
       warning("formula takes priority; selector arguments and estimator were ignored.",
               call. = FALSE)
     }
+    data <- .add_formula_outcome(data, outcome, formula)
     parsed <- .parse_formula(formula, data, treated = treated)
   } else {
+    prepared_outcome <- .prepare_selector_outcome(
+      data, outcome, outcome_expression
+    )
+    data <- prepared_outcome$data
     parsed <- .parse_selectors(
-      data = data, outcome = outcome, treatment = treatment,
+      data = data, outcome = prepared_outcome$column,
+      treatment = if (is.null(treatment)) "Z" else treatment,
       covariates = covariates, estimator = estimator, treated = treated
     )
+    parsed$outcome_name <- prepared_outcome$name
   }
   assignment_z <- .assignment_vector(assignment, data)
   if (!isTRUE(all.equal(as.numeric(parsed$Z), as.numeric(assignment_z)))) {
@@ -242,6 +253,72 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
 }
 
 # Internal data and formula preparation helpers.
+
+.validate_estimate_assignment <- function(assignment) {
+  if (!inherits(assignment, "rerand_assignment")) {
+    stop("assignment must be a rerand_assignment object.", call. = FALSE)
+  }
+  if (!inherits(assignment$design, "rerand_design")) {
+    stop("assignment does not contain a valid rerand_design object.", call. = FALSE)
+  }
+  invisible(assignment)
+}
+
+.formula_response_name <- function(formula) {
+  if (!inherits(formula, "formula") || length(formula) != 3L ||
+      !is.name(formula[[2L]])) {
+    stop("formula must be a two-sided formula with a column-name response.",
+         call. = FALSE)
+  }
+  as.character(formula[[2L]])
+}
+
+.validate_supplied_outcome <- function(outcome, n) {
+  if (!is.atomic(outcome) || !is.null(dim(outcome))) {
+    stop("outcome must be a finite numeric vector.", call. = FALSE)
+  }
+  .validate_finite_numeric(outcome, "outcome", length = n)
+  as.numeric(outcome)
+}
+
+.add_formula_outcome <- function(data, outcome, formula) {
+  if (is.null(outcome) || is.character(outcome)) {
+    return(data)
+  }
+  response_name <- .formula_response_name(formula)
+  if (response_name %in% names(data)) {
+    stop(sprintf(
+      "The assignment data already contain '%s'; omit outcome rather than supplying it again.",
+      response_name
+    ), call. = FALSE)
+  }
+  data[[response_name]] <- .validate_supplied_outcome(outcome, nrow(data))
+  data
+}
+
+.outcome_expression_name <- function(expression) {
+  if (is.name(expression)) as.character(expression) else "outcome"
+}
+
+.prepare_selector_outcome <- function(data, outcome, outcome_expression) {
+  if (is.character(outcome)) {
+    return(list(data = data, column = outcome, name = outcome))
+  }
+  if (is.null(outcome)) {
+    return(list(data = data, column = NULL, name = NULL))
+  }
+  column <- ".rerand_outcome"
+  if (column %in% names(data)) {
+    stop("assignment data may not contain the reserved '.rerand_outcome' column.",
+         call. = FALSE)
+  }
+  data[[column]] <- .validate_supplied_outcome(outcome, nrow(data))
+  list(
+    data = data,
+    column = column,
+    name = .outcome_expression_name(outcome_expression)
+  )
+}
 
 .flatten_addition <- function(expression) {
   if (is.call(expression) && identical(expression[[1L]], as.name("+"))) {

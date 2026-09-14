@@ -2,13 +2,12 @@
 % Please edit documentation in R/estimate.R
 \name{rerand_estimate}
 \alias{rerand_estimate}
-\title{Estimate an average treatment effect from complete data and an assignment}
+\title{Estimate an average treatment effect from a realized assignment}
 \usage{
 rerand_estimate(
-  data,
   assignment,
-  formula = NULL,
   outcome = NULL,
+  formula = NULL,
   treatment = NULL,
   covariates = NULL,
   estimator = NULL,
@@ -19,14 +18,15 @@ rerand_estimate(
 )
 }
 \arguments{
-\item{data}{Complete data frame containing the observed outcome, treatment,
-and covariates.}
-
 \item{assignment}{A \code{rerand_assignment} object created by \code{\link[=rerand_assign]{rerand_assign()}}.}
 
-\item{formula}{Optional canonical two-sided formula.}
+\item{outcome}{Optional observed outcome. In formula mode, a numeric vector
+is added to the assignment data under the formula response name. In selector
+mode, a character scalar selects an existing outcome column and a numeric
+vector is used directly. When \code{NULL}, formula mode obtains its response
+from the assignment data.}
 
-\item{outcome}{Outcome column name for selector mode.}
+\item{formula}{Optional canonical two-sided formula.}
 
 \item{treatment}{Treatment column name for selector mode.}
 

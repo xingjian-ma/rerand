@@ -20,7 +20,7 @@ make_test_data <- function(accept_prob = 1) {
 
 test_that("rerand_test returns complete CRE test summaries", {
   inputs <- make_test_data()
-  estimate <- rerand_estimate(inputs$data, inputs$assignment, formula = Y ~ Z)
+  estimate <- rerand_estimate(inputs$assignment, inputs$data$Y, formula = Y ~ Z)
   greater <- rerand_test(estimate)
   expect_s3_class(greater, "rerand_test")
   expect_equal(greater$alternative, "greater")
@@ -34,7 +34,7 @@ test_that("rerand_test returns complete CRE test summaries", {
 
 test_that("rerand_test supports lower and two-sided alternatives", {
   inputs <- make_test_data()
-  estimate <- rerand_estimate(inputs$data, inputs$assignment, formula = Y ~ Z)
+  estimate <- rerand_estimate(inputs$assignment, inputs$data$Y, formula = Y ~ Z)
   less <- rerand_test(estimate, alternative = "less")
   two_sided <- rerand_test(estimate, alternative = "two.sided")
   expect_equal(less$critical_value, stats::qnorm(0.05))
@@ -45,7 +45,7 @@ test_that("rerand_test supports lower and two-sided alternatives", {
 
 test_that("rerand_test uses ReM tails and validates inputs", {
   inputs <- make_test_data(0.2)
-  estimate <- rerand_estimate(inputs$data, inputs$assignment, formula = Y ~ Z)
+  estimate <- rerand_estimate(inputs$assignment, inputs$data$Y, formula = Y ~ Z)
   result <- rerand_test(estimate)
   expect_equal(result$reference_distribution, "rem")
   expect_true(is.finite(result$p_value))

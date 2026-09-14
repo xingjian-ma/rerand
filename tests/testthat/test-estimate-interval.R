@@ -21,12 +21,12 @@ make_interval_data <- function(accept_prob = 1) {
 test_that("estimate includes design-aware confidence intervals", {
   cre <- make_interval_data()
   cre_estimates <- list(
-    dim = rerand_estimate(cre$data, cre$assignment, formula = Y ~ Z),
+    dim = rerand_estimate(cre$assignment, cre$data$Y, formula = Y ~ Z),
     ancova = rerand_estimate(
-      cre$data, cre$assignment, formula = Y ~ Z + x1 + x2
+      cre$assignment, cre$data$Y, formula = Y ~ Z + x1 + x2
     ),
     lin = rerand_estimate(
-      cre$data, cre$assignment, formula = Y ~ Z * (x1 + x2)
+      cre$assignment, cre$data$Y, formula = Y ~ Z * (x1 + x2)
     )
   )
   for (estimate in cre_estimates) {
@@ -39,12 +39,12 @@ test_that("estimate includes design-aware confidence intervals", {
 
   rem <- make_interval_data(accept_prob = 0.2)
   rem_estimates <- list(
-    dim = rerand_estimate(rem$data, rem$assignment, formula = Y ~ Z),
+    dim = rerand_estimate(rem$assignment, rem$data$Y, formula = Y ~ Z),
     ancova = rerand_estimate(
-      rem$data, rem$assignment, formula = Y ~ Z + x1 + x2
+      rem$assignment, rem$data$Y, formula = Y ~ Z + x1 + x2
     ),
     lin = rerand_estimate(
-      rem$data, rem$assignment, formula = Y ~ Z * (x1 + x2)
+      rem$assignment, rem$data$Y, formula = Y ~ Z * (x1 + x2)
     )
   )
   for (estimate in rem_estimates) {
@@ -58,12 +58,12 @@ test_that("estimate includes design-aware confidence intervals", {
 test_that("estimate fixes the confidence level", {
   inputs <- make_interval_data()
   estimate <- rerand_estimate(
-    inputs$data, inputs$assignment, formula = Y ~ Z, level = 0.9
+    inputs$assignment, inputs$data$Y, formula = Y ~ Z, level = 0.9
   )
   expect_equal(estimate$level, 0.9)
   expect_error(confint(estimate, level = 0.95), "fixed")
   expect_error(rerand_estimate(
-    inputs$data, inputs$assignment, formula = Y ~ Z, level = 1
+    inputs$assignment, inputs$data$Y, formula = Y ~ Z, level = 1
   ), "level")
 })
 

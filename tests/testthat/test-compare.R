@@ -16,9 +16,9 @@ make_compare_inputs <- function(accept_prob = 1) {
     x1 = x1, x2 = x2, Y0 = Y0, Y1 = Y1
   )
   estimates <- list(
-    dim = rerand_estimate(data, assignment, formula = Y ~ Z),
-    ancova = rerand_estimate(data, assignment, formula = Y ~ Z + x1 + x2),
-    lin = rerand_estimate(data, assignment, formula = Y ~ Z * (x1 + x2))
+    dim = rerand_estimate(assignment, data$Y, formula = Y ~ Z),
+    ancova = rerand_estimate(assignment, data$Y, formula = Y ~ Z + x1 + x2),
+    lin = rerand_estimate(assignment, data$Y, formula = Y ~ Z * (x1 + x2))
   )
   list(data = data, assignment = assignment, estimates = estimates)
 }
@@ -42,7 +42,7 @@ test_that("compare combines compatible named estimate objects", {
   )
   expect_error(rerand_compare(c(dim = inputs$estimates$dim)), "at least two")
   different_level <- rerand_estimate(
-    inputs$data, inputs$assignment, formula = Y ~ Z + x1 + x2, level = 0.9
+    inputs$assignment, inputs$data$Y, formula = Y ~ Z + x1 + x2, level = 0.9
   )
   expect_error(
     rerand_compare(c(dim = inputs$estimates$dim, ancova = different_level)),

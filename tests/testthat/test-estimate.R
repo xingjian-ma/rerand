@@ -20,14 +20,14 @@ make_estimate_data <- function(accept_prob = 1) {
   list(data = data, design = design, assignment = assignment)
 }
 
-test_that("estimate supports both input modes and validates complete data", {
+test_that("estimate is assignment-first and supports stored or supplied outcomes", {
   inputs <- make_estimate_data()
-  dim <- rerand_estimate(inputs$data, inputs$assignment, formula = Y ~ Z)
+  dim <- rerand_estimate(inputs$assignment, inputs$data$Y, formula = Y ~ Z)
   ancova <- rerand_estimate(
-    inputs$data, inputs$assignment, formula = Y ~ Z + x1 + x2
+    inputs$assignment, inputs$data$Y, formula = Y ~ Z + x1 + x2
   )
   lin <- rerand_estimate(
-    inputs$data, inputs$assignment, formula = Y ~ Z * (x1 + x2)
+    inputs$assignment, inputs$data$Y, formula = Y ~ Z * (x1 + x2)
   )
 
   expect_s3_class(dim, "rerand_estimate")
@@ -44,8 +44,23 @@ test_that("estimate supports both input modes and validates complete data", {
   expect_equal(unname(coef(lin)), lin$estimate)
   expect_equal(dim(vcov(lin)), c(1, 1))
 
+  stored_design <- rerand_design(
+    data.frame(
+      id = inputs$data$id, x1 = inputs$data$x1, x2 = inputs$data$x2,
+      Y = inputs$data$Y
+    ),
+    n_treat = nrow(inputs$data) / 2,
+    formula = ~ x1 + x2,
+    id = "id",
+    accept_prob = 1
+  )
+  stored_assignment <- rerand_assign(stored_design, seed = 21)
+  expect_identical(stored_assignment$Z, inputs$assignment$Z)
+  stored_formula <- rerand_estimate(stored_assignment, formula = Y ~ Z)
+  expect_equal(stored_formula$estimate, dim$estimate)
+
   selector <- rerand_estimate(
-    inputs$data, inputs$assignment, outcome = "Y", treatment = "Z",
+    stored_assignment, outcome = "Y", treatment = "Z",
     covariates = c("x1", "x2"), estimator = "lin"
   )
   expect_equal(selector$estimator, "lin")
@@ -54,7 +69,7 @@ test_that("estimate supports both input modes and validates complete data", {
   expect_equal(selector$analysis_covariates, c("x1", "x2"))
   expect_warning(
     dim_selector <- rerand_estimate(
-      inputs$data, inputs$assignment, outcome = "Y", treatment = "Z",
+      stored_assignment, outcome = "Y", treatment = "Z",
       covariates = "x1", estimator = "dim"
     ),
     "covariates are ignored"
@@ -63,65 +78,70 @@ test_that("estimate supports both input modes and validates complete data", {
 
   expect_warning(
     formula_priority <- rerand_estimate(
-      inputs$data, inputs$assignment, formula = Y ~ Z,
+      stored_assignment, formula = Y ~ Z,
       outcome = "Y", treatment = "Z", estimator = "lin", covariates = "x1"
     ),
     "formula takes priority"
   )
   expect_equal(formula_priority$estimator, "dim")
 
-  data_reordered <- inputs$data[rev(seq_len(nrow(inputs$data))), ]
-  expect_equal(
-    rerand_estimate(data_reordered, inputs$assignment, formula = Y ~ Z)$estimate,
-    dim$estimate
-  )
   expect_error(
-    rerand_estimate(inputs$data, inputs$design, formula = Y ~ Z),
+    rerand_estimate(inputs$design, inputs$data$Y, formula = Y ~ Z),
     "rerand_assignment"
   )
-  mismatched <- inputs$data
-  mismatched$Z <- rev(mismatched$Z)
   expect_error(
-    rerand_estimate(mismatched, inputs$assignment, formula = Y ~ Z),
-    "does not match the assignment"
+    rerand_estimate(inputs$assignment, formula = Y ~ Z),
+    "formula response"
+  )
+  expect_error(
+    rerand_estimate(stored_assignment, inputs$data$Y, formula = Y ~ Z),
+    "already contain"
   )
 
   expect_error(
-    rerand_estimate(inputs$data, inputs$assignment, formula = Y ~ Z:x1),
+    rerand_estimate(inputs$assignment, inputs$data$Y, formula = Y ~ Z:x1),
     "formula must be"
   )
   expect_error(
-    rerand_estimate(inputs$data, inputs$assignment, formula = Y ~ Z * x1),
+    rerand_estimate(inputs$assignment, inputs$data$Y, formula = Y ~ Z * x1),
     "Lin formulas"
   )
   expect_error(
-    rerand_estimate(inputs$data, inputs$assignment, formula = Y ~ Z + Z:x1),
+    rerand_estimate(inputs$assignment, inputs$data$Y, formula = Y ~ Z + Z:x1),
     "Treatment terms"
   )
   expect_error(
-    rerand_estimate(inputs$data, inputs$assignment, outcome = "Y",
+    rerand_estimate(stored_assignment, outcome = "Y",
                     treatment = "Z"),
     "estimator"
   )
   expect_error(
-    rerand_estimate(inputs$data, inputs$assignment, outcome = "Y",
+    rerand_estimate(stored_assignment, outcome = "Y",
                     treatment = "Z", estimator = "unknown"),
     "estimator"
   )
   expect_error(
-    rerand_estimate(inputs$data, inputs$assignment, outcome = "Y",
+    rerand_estimate(stored_assignment, outcome = "Y",
                     treatment = "Z", estimator = "ancova"),
     "requires"
   )
 
-  factor_data <- inputs$data
-  factor_data$group <- ifelse(factor_data$Z == 1, "treated", "control")
-  factor_data$Z <- NULL
+  factor_assignment <- stored_assignment
+  factor_assignment$design$data$group <- ifelse(
+    factor_assignment$Z == 1, "treated", "control"
+  )
   expect_true(is.finite(rerand_estimate(
-    factor_data, inputs$assignment, formula = Y ~ group, treated = "treated"
+    factor_assignment, formula = Y ~ group, treated = "treated"
   )$estimate))
   expect_error(
-    rerand_estimate(factor_data, inputs$assignment, formula = Y ~ group),
+    rerand_estimate(factor_assignment, formula = Y ~ group),
     "treated must"
   )
+
+  vector_selector <- rerand_estimate(
+    inputs$assignment, outcome = inputs$data$Y, estimator = "ancova",
+    covariates = c("x1", "x2")
+  )
+  expect_equal(vector_selector$outcome_name, "outcome")
+  expect_false("Y" %in% names(inputs$assignment$design$data))
 })

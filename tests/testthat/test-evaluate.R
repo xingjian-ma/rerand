@@ -1,69 +1,178 @@
-make_evaluation_inputs <- function() {
+make_evaluation_inputs <- function(accept_prob = 1) {
   set.seed(44)
-  n <- 40L
-  x1 <- rnorm(n)
-  x2 <- rnorm(n)
+  n <- 80L
+  X <- scale(cbind(x1 = rnorm(n), x2 = rnorm(n)), center = TRUE, scale = FALSE)
   id <- paste0("u", seq_len(n))
-  design_data <- data.frame(id = id, x1 = x1, x2 = x2)
+  design_data <- data.frame(id = id, X)
   design <- rerand_design(
-    design_data, n_treat = n / 2, id = "id", accept_prob = 1
+    design_data, n_treat = n / 2, id = "id", accept_prob = accept_prob
   )
   assignment <- rerand_assign(design, seed = 13)
-  Y0 <- 0.4 * x1 + rnorm(n)
-  Y1 <- Y0 + 1 + 0.3 * x2
+  beta_control <- c(0.4, -0.2)
+  beta_treated <- c(0.6, 0.1)
+  epsilon_control <- rnorm(n)
+  treatment_effect_residual <- rnorm(n, sd = 0.4)
+  Y0 <- as.numeric(X %*% beta_control + epsilon_control)
+  Y1 <- as.numeric(1 + X %*% beta_treated + epsilon_control +
+                     treatment_effect_residual)
   data <- data.frame(
     id = id, Y = ifelse(assignment$Z == 1, Y1, Y0), Z = assignment$Z,
-    x1 = x1, x2 = x2, Y0 = Y0, Y1 = Y1
+    x1 = X[, "x1"], x2 = X[, "x2"]
   )
   estimates <- list(
-    dim = rerand_estimate(data, assignment, formula = Y ~ Z),
-    lin = rerand_estimate(data, assignment, formula = Y ~ Z * (x1 + x2))
+    dim = rerand_estimate(assignment, data$Y, formula = Y ~ Z),
+    ancova = rerand_estimate(
+      assignment, data$Y, formula = Y ~ Z + x1 + x2
+    ),
+    lin = rerand_estimate(
+      assignment, data$Y, formula = Y ~ Z * (x1 + x2)
+    )
   )
-  list(data = data, assignment = assignment, estimates = estimates)
+  list(
+    data = data,
+    potential = data.frame(Y0 = Y0, Y1 = Y1),
+    assignment = assignment,
+    estimates = estimates
+  )
 }
 
-test_that("internal evaluation reports finite-population error and interval coverage", {
+test_that("estimate evaluation reports CRE theoretical quantities", {
+  inputs <- make_evaluation_inputs()
+  estimate <- inputs$estimates$dim
+  evaluation <- rerand:::rerand_evaluate(
+    estimate, inputs$potential,
+    potential_outcomes = c(control = "Y0", treated = "Y1")
+  )
+  expected_variance <- (
+    stats::var(inputs$potential$Y1) / 0.5 +
+      stats::var(inputs$potential$Y0) / 0.5 -
+      stats::var(inputs$potential$Y1 - inputs$potential$Y0)
+  ) / nrow(inputs$potential)
+
+  expect_s3_class(evaluation, "rerand_evaluation")
+  expect_identical(evaluation$type, "estimate")
+  expect_equal(evaluation$estimand, mean(inputs$potential$Y1 - inputs$potential$Y0))
+  expect_equal(evaluation$theoretical_variance, expected_variance)
+  expect_identical(rownames(evaluation$results), c("estimated", "theoretical"))
+  expect_equal(evaluation$results["estimated", "point_estimate"], estimate$estimate)
+  expect_equal(
+    evaluation$results["theoretical", "point_estimate"], evaluation$estimand
+  )
+  expect_equal(evaluation$results["estimated", "variance"], estimate$standard_error^2)
+  expect_equal(evaluation$results["theoretical", "variance"], expected_variance)
+  expect_false(any(c("reference_scale", "critical_value") %in%
+                   names(evaluation$results)))
+  expect_false(any(c(
+    "signed_error", "absolute_error", "squared_error", "covered"
+  ) %in% names(evaluation$results)))
+  expect_output(print(evaluation), "theoretical evaluation")
+})
+
+test_that("test evaluation compares observed and theoretical test summaries", {
+  inputs <- make_evaluation_inputs()
+  estimate <- inputs$estimates$dim
+  test <- rerand_test(estimate, alternative = "two.sided")
+  evaluation <- rerand:::rerand_evaluate(
+    test, inputs$potential,
+    potential_outcomes = c(control = "Y0", treated = "Y1")
+  )
+  expected_variance <- (
+    stats::var(inputs$potential$Y1) / 0.5 +
+      stats::var(inputs$potential$Y0) / 0.5 -
+      stats::var(inputs$potential$Y1 - inputs$potential$Y0)
+  ) / nrow(inputs$potential)
+
+  expect_identical(evaluation$type, "test")
+  expect_identical(test$estimate_object, estimate)
+  expect_identical(rownames(evaluation$results), c("estimated", "theoretical"))
+  expect_equal(evaluation$results["estimated", "statistic"], test$statistic)
+  expect_equal(
+    evaluation$results["theoretical", "statistic"],
+    estimate$estimate / sqrt(expected_variance)
+  )
+  expect_equal(
+    evaluation$results["theoretical", "critical_value"], stats::qnorm(0.975)
+  )
+  expect_equal(
+    evaluation$results["theoretical", "p_value"],
+    2 * stats::pnorm(-abs(estimate$estimate / sqrt(expected_variance)))
+  )
+  expect_false(any(c(
+    "signed_error", "absolute_error", "squared_error", "covered"
+  ) %in% names(evaluation$results)))
+})
+
+test_that("ReM theoretical quantities match the input design and estimator", {
+  inputs <- make_evaluation_inputs(accept_prob = 0.25)
+  for (estimate in inputs$estimates) {
+    evaluation <- rerand:::rerand_evaluate(
+      estimate, inputs$potential,
+      potential_outcomes = c(control = "Y0", treated = "Y1")
+    )
+    expect_identical(evaluation$design_method, "rem")
+    expect_identical(
+      evaluation$results["estimated", "point_estimate"], estimate$estimate
+    )
+    expect_true(is.finite(evaluation$theoretical_variance))
+    expect_true(evaluation$theoretical_variance >= 0)
+    expect_true(is.finite(evaluation$theoretical_R2))
+    expect_true(evaluation$theoretical_R2 >= 0)
+    expect_true(evaluation$theoretical_R2 <= 1)
+  }
+
+  test <- rerand_test(inputs$estimates$lin, alternative = "greater")
+  evaluation <- rerand:::rerand_evaluate(
+    test, inputs$potential,
+    potential_outcomes = c(control = "Y0", treated = "Y1")
+  )
+  expect_true(is.finite(evaluation$results["theoretical", "p_value"]))
+  expect_true(evaluation$results["theoretical", "p_value"] >= 0)
+  expect_true(evaluation$results["theoretical", "p_value"] <= 1)
+})
+
+test_that("evaluation validates input objects and potential outcomes", {
   inputs <- make_evaluation_inputs()
   comparison <- rerand_compare(c(
     dim = inputs$estimates$dim, lin = inputs$estimates$lin
   ))
-  potential <- inputs$data[, c("Y0", "Y1")]
-  evaluation <- rerand:::rerand_evaluate(
-    comparison, potential,
-    potential_outcomes = c(control = "Y0", treated = "Y1")
-  )
-  expect_s3_class(evaluation, "rerand_evaluation")
-  expect_equal(evaluation$true_effect, mean(inputs$data$Y1 - inputs$data$Y0))
-  expect_equal(nrow(evaluation$results), 2)
-  expect_true(all(c(
-    "signed_error", "absolute_error", "squared_error", "covered"
-  ) %in% names(evaluation$results)))
-  expect_output(print(evaluation), "Rerandomization evaluation")
+  potential <- inputs$potential
 
-  single <- rerand:::rerand_evaluate(
-    inputs$estimates$dim, potential,
-    potential_outcomes = c(control = "Y0", treated = "Y1")
+  expect_error(
+    rerand:::rerand_evaluate(comparison, potential,
+                             potential_outcomes = c(control = "Y0", treated = "Y1")),
+    "rerand_estimate or rerand_test"
   )
-  expect_equal(nrow(single$results), 1)
-
   expect_error(
     rerand:::rerand_evaluate(inputs$assignment, potential,
                              potential_outcomes = c(control = "Y0", treated = "Y1")),
-    "rerand_estimate or rerand_compare"
+    "rerand_estimate or rerand_test"
+  )
+  invalid_test <- rerand_test(inputs$estimates$dim)
+  invalid_test$estimate_object <- NULL
+  expect_error(
+    rerand:::rerand_evaluate(invalid_test, potential,
+                             potential_outcomes = c(control = "Y0", treated = "Y1")),
+    "rerand_estimate or rerand_test"
   )
   expect_error(
     rerand:::rerand_evaluate(inputs$estimates$dim, potential,
-                    potential_outcomes = c(control = "Y0", treated = "Y0")),
+                             potential_outcomes = c(control = "Y0", treated = "Y0")),
     "distinct"
   )
   expect_error(
     rerand:::rerand_evaluate(inputs$estimates$dim, potential[, 1, drop = FALSE],
-                    potential_outcomes = c(control = "Y0", treated = "Y1")),
+                             potential_outcomes = c(control = "Y0", treated = "Y1")),
     "exactly two"
   )
   expect_error(
     rerand:::rerand_evaluate(inputs$estimates$dim, potential[-1, ],
-                    potential_outcomes = c(control = "Y0", treated = "Y1")),
+                             potential_outcomes = c(control = "Y0", treated = "Y1")),
     "one row"
+  )
+  expect_error(
+    rerand:::rerand_evaluate(inputs$estimates$dim, potential,
+                             potential_outcomes = c(control = "Y0", treated = "Y1"),
+                             integration_tol = 0),
+    "strictly between"
   )
 })

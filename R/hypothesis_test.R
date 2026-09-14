@@ -32,23 +32,9 @@
   )
 }
 
-#' Test a treatment effect under the assignment design
-#'
-#' @param estimate A `rerand_estimate` object.
-#' @param null Null value of the average treatment effect.
-#' @param alternative Alternative hypothesis: `"greater"`, `"less"`, or
-#'   `"two.sided"`.
-#' @param alpha Significance level, strictly between 0 and 1.
-#' @param integration_tol Relative tolerance for ReM distribution calculations.
-#' @return An object of class `rerand_test`.
-#' @export
-rerand_test <- function(estimate, null = 0,
-                        alternative = c("greater", "less", "two.sided"),
-                        alpha = 0.05, integration_tol = 1e-8) {
-  .validate_test_inputs(estimate, null, alternative, alpha, integration_tol)
-  alternative <- match.arg(alternative)
-  reference <- .estimate_reference(estimate)
-  statistic <- (estimate$estimate - null) / reference$scale
+.test_summary_from_reference <- function(estimate, null, alternative, alpha,
+                                         reference, integration_tol) {
+  statistic <- (estimate - null) / reference$scale
   cdf <- min(1, max(0, .reference_cdf(statistic, reference, integration_tol)))
   if (alternative == "greater") {
     critical_value <- .reference_quantile(reference, 1 - alpha, integration_tol)
@@ -65,19 +51,43 @@ rerand_test <- function(estimate, null = 0,
     p_value <- min(1, 2 * min(cdf, 1 - cdf))
     reject <- abs(statistic) > critical_value
   }
-  result <- list(
-    null = as.numeric(null),
-    alternative = alternative,
-    alpha = as.numeric(alpha),
+  list(
     statistic = as.numeric(statistic),
     reference_distribution = reference$distribution,
     critical_value = as.numeric(critical_value),
     p_value = as.numeric(p_value),
-    reject = isTRUE(reject),
+    reject = isTRUE(reject)
+  )
+}
+
+#' Test a treatment effect under the assignment design
+#'
+#' @param estimate A `rerand_estimate` object.
+#' @param null Null value of the average treatment effect.
+#' @param alternative Alternative hypothesis: `"greater"`, `"less"`, or
+#'   `"two.sided"`.
+#' @param alpha Significance level, strictly between 0 and 1.
+#' @param integration_tol Relative tolerance for ReM distribution calculations.
+#' @return An object of class `rerand_test`.
+#' @export
+rerand_test <- function(estimate, null = 0,
+                        alternative = c("greater", "less", "two.sided"),
+                        alpha = 0.05, integration_tol = 1e-8) {
+  .validate_test_inputs(estimate, null, alternative, alpha, integration_tol)
+  alternative <- match.arg(alternative)
+  reference <- .estimate_reference(estimate)
+  test_summary <- .test_summary_from_reference(
+    estimate$estimate, null, alternative, alpha, reference, integration_tol
+  )
+  result <- c(list(
+    null = as.numeric(null),
+    alternative = alternative,
+    alpha = as.numeric(alpha),
     estimate = estimate$estimate,
     standard_error = reference$scale,
-    R2_hat = reference$R2_hat
-  )
+    R2_hat = reference$R2_hat,
+    estimate_object = estimate
+  ), test_summary)
   class(result) <- c("rerand_test", "list")
   result
 }
