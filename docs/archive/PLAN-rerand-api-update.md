@@ -1,6 +1,8 @@
 ---
+type: plan
+project: rerand
 task: "rerand-api-inference-evaluation"
-status: complete
+status: archived
 created: "2026-08-28"
 updated: "2026-08-28"
 ---

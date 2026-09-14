@@ -4,6 +4,39 @@
 
 This project provides the R package for rerandomization designs and estimators. Maintain rigorous statistical reasoning, reproducible computational work, and consistency between R code, package documentation, tests, examples, and exported interfaces.
 
+## Commit Message
+
+Use the format `<type>: <concise summary>` in the imperative mood. Common types are `docs`, `feat`, `fix`, `test`, and `chore`.
+
+## Planning
+
+- Planning is opt-in. Use the personal `plan` skill only when the user explicitly asks to use Plan mode, selects Plan mode, or explicitly asks to create or use a PLAN file.
+- Once a plan is created, it is binding for the current session. Do not change the plan or deviate from it.
+- Follow exactly what the plan specifies, unless the user explicitly authorizes a change.
+
+## General Guidelines
+
+### Scope of Work
+
+- Work only on files, sections that are explicitly authorized by the user.
+- Do not infer authorization from relevance, convenience, consistency, completeness, or likely benefit.
+- Do not modify, format, regenerate, rename, delete, move, stage, commit, or validate files outside the authorized scope.
+- If completing the authorized task appears to require an out-of-scope action, pause and ask for explicit approval before taking it.
+
+### Editing Existing Files
+
+- If the user says they modified a file, re-read the current file before editing or describing it.
+- Change only the content directly relevant to the authorized request.
+- Preserve all unrelated wording, formatting, structure, comments, and user changes.
+
+### Reporting
+
+- After completing the work, report:
+  1. the files changed;
+  2. the substantive changes made;
+  3. the validation performed and its result;
+  4. any unresolved issue, limitation, or skipped step.
+
 ## Auxiliary Sources
 
 The Codex project may include auxiliary sources configured when the project is created. These sources provide supporting context and may include related research materials, such as `Rerand-Review`.
