@@ -19,10 +19,11 @@ used in the accompanying manuscript. It constructs centered covariates
 and both potential outcomes before drawing one accepted rerandomization
 assignment.
 
-The internal `rerand:::rerand_evaluate()` helper is available only when
-both potential outcomes are known, as in a simulation. It compares the
-observed estimate or test with its finite-population asymptotic
-theoretical counterpart. It is not part of the public package API.
+`rerand_evaluate()` is a simulation-study tool: it requires both potential
+outcomes for every unit. It compares an observed estimate or test with its
+finite-population asymptotic theoretical counterpart. Because observed
+experiments reveal only one potential outcome per unit, it is generally not
+applicable to empirical analyses.
 
 ## Generate a finite population
 
@@ -125,7 +126,7 @@ lin_test
 
 ## Compare with finite-population theoretical quantities
 
-For an estimate input, the internal helper compares the observed point
+For an estimate input, `rerand_evaluate()` compares the observed point
 estimate, estimated variance, and stored interval with the matching
 finite-population asymptotic theoretical quantities. The ReM theoretical
 result uses the true finite-population mixture parameter rather than its
@@ -133,17 +134,17 @@ sample estimate. The output has `estimated` and `theoretical` rows, with a
 shared `point_estimate` column.
 
 ```{r estimate-theoretical}
-dim_theoretical <- rerand:::rerand_evaluate(
+dim_theoretical <- rerand_evaluate(
   dim_fit,
   potential_data,
   potential_outcomes = c(control = "Y0", treated = "Y1")
 )
-ancova_theoretical <- rerand:::rerand_evaluate(
+ancova_theoretical <- rerand_evaluate(
   ancova_fit,
   potential_data,
   potential_outcomes = c(control = "Y0", treated = "Y1")
 )
-lin_theoretical <- rerand:::rerand_evaluate(
+lin_theoretical <- rerand_evaluate(
   lin_fit,
   potential_data,
   potential_outcomes = c(control = "Y0", treated = "Y1")
@@ -160,12 +161,12 @@ null, alternative, and significance level. Its output again uses `estimated`
 and `theoretical` rows.
 
 ```{r test-theoretical}
-dim_test_theoretical <- rerand:::rerand_evaluate(
+dim_test_theoretical <- rerand_evaluate(
   dim_test,
   potential_data,
   potential_outcomes = c(control = "Y0", treated = "Y1")
 )
-lin_test_theoretical <- rerand:::rerand_evaluate(
+lin_test_theoretical <- rerand_evaluate(
   lin_test,
   potential_data,
   potential_outcomes = c(control = "Y0", treated = "Y1")

@@ -222,6 +222,24 @@
   )
 }
 
+#' Evaluate an estimate or test against finite-population quantities
+#'
+#' Compares a `rerand_estimate` or `rerand_test` object with the corresponding
+#' finite-population asymptotic quantities calculated from both potential
+#' outcomes. This function is intended for simulation studies, where both
+#' potential outcomes are available. It is generally not applicable to an
+#' observed experiment because one potential outcome is unobserved for each
+#' unit.
+#'
+#' @param object A `rerand_estimate` or `rerand_test` object.
+#' @param newdata A data frame containing the potential-outcome columns, with
+#'   one row per design unit.
+#' @param potential_outcomes A named character vector that maps `control` and
+#'   `treated` to their respective columns in `newdata`.
+#' @param integration_tol Relative tolerance for ReM distribution calculations.
+#' @return An object of class `rerand_evaluation`. Its `results` component has
+#'   `estimated` and `theoretical` rows.
+#' @export
 rerand_evaluate <- function(object, newdata, potential_outcomes,
                             integration_tol = 1e-8) {
   .validate_integration_tol(integration_tol)
