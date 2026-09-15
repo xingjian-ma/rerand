@@ -11,11 +11,6 @@ updated: 2026-09-15
 - Exported and documented `rerand_evaluate()` as a simulation-study function;
   it requires complete potential outcomes and is not generally applicable to
   empirical analyses.
-- Updated the workflow vignette to call `rerand_evaluate()` publicly and state
-  its simulation-only use.
-- Regenerated package documentation and Rcpp attributes. Tests and vignette
-  execution passed; the root-level build/check is blocked by Codex `.git`
-  metadata paths exceeding Windows path-length limits.
 
 ## 2026-09-14
 

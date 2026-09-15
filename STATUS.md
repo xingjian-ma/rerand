@@ -19,11 +19,3 @@ updated: 2026-09-15
 `rerand_evaluate()` is now a public simulation-study function. It compares a
 `rerand_estimate` or `rerand_test` object against finite-population theoretical
 quantities when both potential outcomes are available.
-
-The end-to-end vignette uses the public evaluation interface and states that it
-is not generally applicable to empirical analyses, where one potential outcome
-per unit is unobserved.
-
-Documentation generation, Rcpp attribute generation, tests, and vignette
-execution completed successfully. Root-level package build/check remain blocked
-by Codex `.git` metadata paths that exceed Windows path-length limits.
