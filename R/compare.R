@@ -15,40 +15,14 @@
   )
 }
 
-#' Combine estimate objects for comparison
-#'
-#' @param ... Named `rerand_estimate` objects.
-#' @param recursive Ignored; included for compatibility with the base generic.
-#' @return A named estimate collection.
-#' @examples
-#' set.seed(1)
-#' covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
-#' design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
-#' assignment <- rerand_assign(design, seed = 2, engine = "R")
-#' outcome <- assignment$Z + covariates$x1 + rnorm(40)
-#' dim_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
-#' ancova_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z + x1 + x2)
-#' c(dim = dim_fit, ancova = ancova_fit)
-#' @export
-c.rerand_estimate <- function(..., recursive = FALSE) {
-  dots <- list(...)
-  if (length(dots) == 1L && inherits(dots[[1L]], "rerand_estimate_collection")) {
-    return(dots[[1L]])
-  }
-  .validate_estimate_objects(dots)
-  object_names <- names(dots)
-  if (is.null(object_names)) {
-    object_names <- rep("", length(dots))
-  }
-  result <- list(estimates = dots)
-  names(result$estimates) <- object_names
-  class(result) <- c("rerand_estimate_collection", "list")
-  result
+.combine_estimates <- function(...) {
+  .validate_estimates(list(...))
 }
 
 #' Compare estimates from different estimators
 #'
-#' @param estimates A named collection created with [c.rerand_estimate()].
+#' @param ... Named `rerand_estimate` objects produced from the same assignment
+#'   design and confidence level.
 #' @return An object of class `rerand_compare`.
 #' @references
 #' Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
@@ -64,10 +38,10 @@ c.rerand_estimate <- function(..., recursive = FALSE) {
 #' lin_fit <- rerand_estimate(
 #'   assignment, outcome, formula = Y ~ Z * (x1 + x2)
 #' )
-#' rerand_compare(c(dim = dim_fit, lin = lin_fit))
+#' rerand_compare(dim = dim_fit, lin = lin_fit)
 #' @export
-rerand_compare <- function(estimates) {
-  estimates <- .validate_estimate_collection(estimates)
+rerand_compare <- function(...) {
+  estimates <- .combine_estimates(...)
   reference <- .estimate_provenance(estimates[[1L]])
   levels <- vapply(estimates, function(x) x$level, numeric(1))
   if (any(abs(levels - levels[[1L]]) > 1e-12)) {

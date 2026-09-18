@@ -23,14 +23,12 @@ make_compare_inputs <- function(accept_prob = 1) {
   list(data = data, assignment = assignment, estimates = estimates)
 }
 
-test_that("compare combines compatible named estimate objects", {
+test_that("compare accepts compatible named estimate objects", {
   inputs <- make_compare_inputs()
-  collection <- c(
+  comparison <- rerand_compare(
     dim = inputs$estimates$dim, ancova = inputs$estimates$ancova,
     lin = inputs$estimates$lin
   )
-  expect_s3_class(collection, "rerand_estimate_collection")
-  comparison <- rerand_compare(collection)
   expect_s3_class(comparison, "rerand_compare")
   expect_equal(comparison$results$method, c("dim", "ancova", "lin"))
   expect_equal(comparison$results$design_method, rep("cre", 3))
@@ -38,19 +36,19 @@ test_that("compare combines compatible named estimate objects", {
   expect_output(print(comparison), "Rerandomization estimate comparison")
 
   expect_error(
-    rerand_compare(c(inputs$estimates$dim, inputs$estimates$ancova)), "named"
+    rerand_compare(inputs$estimates$dim, inputs$estimates$ancova), "named"
   )
-  expect_error(rerand_compare(c(dim = inputs$estimates$dim)), "at least two")
+  expect_error(rerand_compare(dim = inputs$estimates$dim), "at least two")
   different_level <- rerand_estimate(
     inputs$assignment, inputs$data$Y, formula = Y ~ Z + x1 + x2, level = 0.9
   )
   expect_error(
-    rerand_compare(c(dim = inputs$estimates$dim, ancova = different_level)),
+    rerand_compare(dim = inputs$estimates$dim, ancova = different_level),
     "same confidence level"
   )
   rem_inputs <- make_compare_inputs(accept_prob = 0.2)
   expect_error(
-    rerand_compare(c(cre = inputs$estimates$dim, rem = rem_inputs$estimates$dim)),
+    rerand_compare(cre = inputs$estimates$dim, rem = rem_inputs$estimates$dim),
     "provenance"
   )
 })

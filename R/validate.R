@@ -204,11 +204,7 @@
   invisible(TRUE)
 }
 
-.validate_estimate_collection <- function(collection) {
-  if (!inherits(collection, "rerand_estimate_collection")) {
-    stop("estimates must be created with c.rerand_estimate().", call. = FALSE)
-  }
-  estimates <- collection$estimates
+.validate_estimates <- function(estimates) {
   if (!is.list(estimates) || length(estimates) < 2L ||
       any(!vapply(estimates, inherits, logical(1), "rerand_estimate"))) {
     stop("at least two rerand_estimate objects are required.", call. = FALSE)
@@ -220,14 +216,6 @@
          call. = FALSE)
   }
   estimates
-}
-
-.validate_estimate_objects <- function(dots) {
-  if (length(dots) == 0L || any(!vapply(dots, inherits, logical(1),
-                                        "rerand_estimate"))) {
-    stop("all objects must be rerand_estimate objects.", call. = FALSE)
-  }
-  invisible(dots)
 }
 
 .validate_confidence_levels <- function(levels) {

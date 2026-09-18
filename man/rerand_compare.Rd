@@ -4,10 +4,11 @@
 \alias{rerand_compare}
 \title{Compare estimates from different estimators}
 \usage{
-rerand_compare(estimates)
+rerand_compare(...)
 }
 \arguments{
-\item{estimates}{A named collection created with \code{\link[=c.rerand_estimate]{c.rerand_estimate()}}.}
+\item{...}{Named \code{rerand_estimate} objects produced from the same assignment
+design and confidence level.}
 }
 \value{
 An object of class \code{rerand_compare}.
@@ -25,7 +26,7 @@ dim_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
 lin_fit <- rerand_estimate(
   assignment, outcome, formula = Y ~ Z * (x1 + x2)
 )
-rerand_compare(c(dim = dim_fit, lin = lin_fit))
+rerand_compare(dim = dim_fit, lin = lin_fit)
 }
 \references{
 Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.

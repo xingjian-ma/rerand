@@ -100,15 +100,14 @@ lin_fit
 ```
 
 Each estimate contains its point estimate, estimated standard error, and
-design-aware interval. The estimate collection remains useful for
-comparing the observed analyses.
+design-aware interval. Pass named estimates to compare the observed analyses.
 
 ```{r intervals-and-comparison}
 confint(dim_fit)
 confint(ancova_fit)
 confint(lin_fit)
 
-rerand_compare(c(dim = dim_fit, ancova = ancova_fit, lin = lin_fit))
+rerand_compare(dim = dim_fit, ancova = ancova_fit, lin = lin_fit)
 ```
 
 ## Test the estimand

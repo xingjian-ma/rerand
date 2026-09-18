@@ -51,8 +51,6 @@ test_that("assignment generation preserves counts, diagnostics, and RNG", {
   expect_equal(dim(pooled$pool$assignments), c(design$n, 3))
   expect_true(all(colSums(pooled$pool$assignments) == design$n_treat))
   expect_equal(nrow(pooled$pool$diagnostics), 3)
-  expect_equal(nrow(as.data.frame(pooled)), design$n)
-  expect_true("Z" %in% names(as.data.frame(pooled)))
   expect_output(print(pooled), "Rerandomization assignment")
   expect_s3_class(summary(pooled), "summary.rerand_assignment")
 

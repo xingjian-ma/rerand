@@ -41,7 +41,6 @@ design <- rerand_design(
   accept_prob = 0.1
 )
 assignment <- rerand_assign(design, seed = 123, engine = "cpp")
-assigned_data <- as.data.frame(assignment)
 ```
 
 `rerand_design()` returns a reusable `rerand_design` object. Every
@@ -91,7 +90,7 @@ confint(dim_fit)
 rerand_test(dim_fit)
 rerand_test(dim_fit, alternative = "two.sided")
 
-comparison <- rerand_compare(c(dim = dim_fit, lin = lin_fit))
+comparison <- rerand_compare(dim = dim_fit, lin = lin_fit)
 ```
 
 For an end-to-end workflow, see the package vignette

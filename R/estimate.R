@@ -55,7 +55,11 @@ rerand_estimate <- function(assignment, outcome = NULL, formula = NULL,
   .validate_estimate_assignment(assignment)
   .validate_confidence_level(level)
   .validate_integration_tol(integration_tol)
-  data <- as.data.frame(assignment)
+  data <- assignment$design$data
+  if ("Z" %in% names(data)) {
+    stop("The design data must not contain a column named 'Z'.", call. = FALSE)
+  }
+  data$Z <- assignment$Z
   outcome_expression <- substitute(outcome)
   selector_supplied <- !is.null(treatment) || !is.null(covariates) ||
     !is.null(estimator) || is.character(outcome)

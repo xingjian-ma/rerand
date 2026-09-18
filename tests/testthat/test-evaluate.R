@@ -132,9 +132,9 @@ test_that("ReM theoretical quantities match the input design and estimator", {
 
 test_that("evaluation validates input objects and potential outcomes", {
   inputs <- make_evaluation_inputs()
-  comparison <- rerand_compare(c(
+  comparison <- rerand_compare(
     dim = inputs$estimates$dim, lin = inputs$estimates$lin
-  ))
+  )
   potential <- inputs$potential
 
   expect_error(

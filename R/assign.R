@@ -159,35 +159,3 @@ print.summary.rerand_assignment <- function(x, ...) {
   print.rerand_assignment(x, ...)
   invisible(x)
 }
-
-#' Return design data with a treatment-assignment column
-#'
-#' @param x A `rerand_assignment` object.
-#' @param row.names Ignored.
-#' @param optional Ignored.
-#' @param treatment Name of the treatment-assignment column.
-#' @param overwrite Whether to replace an existing column named `treatment`.
-#' @param ... Ignored.
-#' @examples
-#' set.seed(1)
-#' covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
-#' design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
-#' assignment <- rerand_assign(design, seed = 2, engine = "R")
-#' head(as.data.frame(assignment, treatment = "Z"))
-#' @export
-as.data.frame.rerand_assignment <- function(x, row.names = NULL,
-                                            optional = FALSE,
-                                            treatment = "Z",
-                                            overwrite = FALSE, ...) {
-  if (length(treatment) != 1L || !is.character(treatment) || is.na(treatment) ||
-      !nzchar(treatment)) {
-    stop("treatment must be one non-empty column name.", call. = FALSE)
-  }
-  data <- as.data.frame(x$design$data)
-  if (treatment %in% names(data) && !isTRUE(overwrite)) {
-    stop("treatment already exists in the design data; use overwrite = TRUE.",
-         call. = FALSE)
-  }
-  data[[treatment]] <- x$Z
-  data
-}
