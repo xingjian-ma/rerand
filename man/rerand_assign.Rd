@@ -38,3 +38,15 @@ An object of class \code{rerand_assignment}.
 Generates an assignment with exactly \code{n_treat} treated units and accepts it
 when its Mahalanobis distance is below a prespecified criterion.
 }
+\examples{
+set.seed(1)
+covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+design <- rerand_design(covariates, n_treat = 20, accept_prob = 0.5)
+assignment <- rerand_assign(design, seed = 2, engine = "R")
+assignment$pool$diagnostics
+}
+\references{
+Morgan, K. L. and Rubin, D. B. (2012). Rerandomization to improve covariate
+balance in experiments. \emph{The Annals of Statistics}, 40(2), 1263-1282.
+doi:10.1214/12-AOS1008.
+}

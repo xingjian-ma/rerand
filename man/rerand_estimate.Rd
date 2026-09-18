@@ -37,8 +37,9 @@ mode.}
 
 \item{treated}{Treated level for a nonnumeric treatment column.}
 
-\item{se_type}{DIM standard error: \code{"neyman"} or \code{"ding"}; regression
-estimators use \code{"hc2"}.}
+\item{se_type}{DIM standard error: \code{"neyman"} or \code{"ding"}. Additive ANCOVA
+and Lin estimators use the HC2 Eicker-Huber-White standard error
+(\code{"hc2"}) computed with \code{\link[sandwich:vcovHC]{sandwich::vcovHC()}}.}
 
 \item{level}{Confidence level for the design-aware interval, strictly between
 0 and 1.}
@@ -52,5 +53,29 @@ An object of class \code{rerand_estimate}.
 Formula mode derives the estimator from the right-hand side: \code{Y ~ Z} is
 difference-in-means, \code{Y ~ Z + x} is additive ANCOVA, and
 \code{Y ~ Z * (x1 + x2)} is Lin's fully interacted estimator. Selector mode uses
-string column names and an explicit \code{estimator}.
+string column names and an explicit \code{estimator}. ANCOVA and Lin estimates
+use HC2 Eicker-Huber-White standard errors.
+}
+\examples{
+set.seed(1)
+covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
+assignment <- rerand_assign(design, seed = 2, engine = "R")
+outcome <- 1 + assignment$Z + covariates$x1 + rnorm(40)
+
+dim_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+lin_fit <- rerand_estimate(
+  assignment, outcome, formula = Y ~ Z * (x1 + x2), se_type = "hc2"
+)
+c(dim = dim_fit$standard_error, lin_hc2 = lin_fit$standard_error)
+}
+\references{
+Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
+\emph{Journal of the Royal Statistical Society: Series B}, 82(1), 241-268.
+doi:10.1111/rssb.12353.
+
+MacKinnon, J. G. and White, H. (1985). Some heteroskedasticity-consistent
+covariance matrix estimators with improved finite sample properties.
+\emph{Journal of Econometrics}, 29(3), 305-325.
+doi:10.1016/0304-4076(85)90158-7.
 }

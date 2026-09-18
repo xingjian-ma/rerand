@@ -14,6 +14,16 @@
 #' @param engine Either `"cpp"` or `"R"`.
 #' @param on_failure Whether to error or warn after exhausting `max_tries`.
 #' @return An object of class `rerand_assignment`.
+#' @references
+#' Morgan, K. L. and Rubin, D. B. (2012). Rerandomization to improve covariate
+#' balance in experiments. *The Annals of Statistics*, 40(2), 1263-1282.
+#' doi:10.1214/12-AOS1008.
+#' @examples
+#' set.seed(1)
+#' covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+#' design <- rerand_design(covariates, n_treat = 20, accept_prob = 0.5)
+#' assignment <- rerand_assign(design, seed = 2, engine = "R")
+#' assignment$pool$diagnostics
 #' @export
 rerand_assign <- function(design, n_draws = 1L, max_tries = NULL,
                           failure_prob = 1e-6, seed = NULL,
@@ -158,6 +168,12 @@ print.summary.rerand_assignment <- function(x, ...) {
 #' @param treatment Name of the treatment-assignment column.
 #' @param overwrite Whether to replace an existing column named `treatment`.
 #' @param ... Ignored.
+#' @examples
+#' set.seed(1)
+#' covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+#' design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
+#' assignment <- rerand_assign(design, seed = 2, engine = "R")
+#' head(as.data.frame(assignment, treatment = "Z"))
 #' @export
 as.data.frame.rerand_assignment <- function(x, row.names = NULL,
                                             optional = FALSE,

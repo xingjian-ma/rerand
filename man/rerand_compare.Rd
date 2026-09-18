@@ -15,3 +15,20 @@ An object of class \code{rerand_compare}.
 \description{
 Compare estimates from different estimators
 }
+\examples{
+set.seed(1)
+covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
+assignment <- rerand_assign(design, seed = 2, engine = "R")
+outcome <- assignment$Z + covariates$x1 + rnorm(40)
+dim_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+lin_fit <- rerand_estimate(
+  assignment, outcome, formula = Y ~ Z * (x1 + x2)
+)
+rerand_compare(c(dim = dim_fit, lin = lin_fit))
+}
+\references{
+Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
+\emph{Journal of the Royal Statistical Society: Series B}, 82(1), 241-268.
+doi:10.1111/rssb.12353.
+}

@@ -69,6 +69,19 @@
 #' @param alpha Significance level, strictly between 0 and 1.
 #' @param integration_tol Relative tolerance for ReM distribution calculations.
 #' @return An object of class `rerand_test`.
+#' @references
+#' Li, X., Ding, P. and Rubin, D. B. (2018). Asymptotic theory of
+#' rerandomization in treatment-control experiments. *Proceedings of the
+#' National Academy of Sciences*, 115(37), 9157-9162.
+#' doi:10.1073/pnas.1808191115.
+#' @examples
+#' set.seed(1)
+#' covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+#' design <- rerand_design(covariates, n_treat = 20, accept_prob = 0.5)
+#' assignment <- rerand_assign(design, seed = 2, engine = "R")
+#' outcome <- assignment$Z + covariates$x1 + rnorm(40)
+#' estimate <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+#' rerand_test(estimate, null = 0, alternative = "two.sided")
 #' @export
 rerand_test <- function(estimate, null = 0,
                         alternative = c("greater", "less", "two.sided"),

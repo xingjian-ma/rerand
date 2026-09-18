@@ -4,7 +4,8 @@
 #' Formula mode derives the estimator from the right-hand side: `Y ~ Z` is
 #' difference-in-means, `Y ~ Z + x` is additive ANCOVA, and
 #' `Y ~ Z * (x1 + x2)` is Lin's fully interacted estimator. Selector mode uses
-#' string column names and an explicit `estimator`.
+#' string column names and an explicit `estimator`. ANCOVA and Lin estimates
+#' use HC2 Eicker-Huber-White standard errors.
 #'
 #' @param assignment A `rerand_assignment` object created by [rerand_assign()].
 #' @param outcome Optional observed outcome. In formula mode, a numeric vector
@@ -18,12 +19,34 @@
 #'   mode.
 #' @param estimator Selector-mode estimator: `"dim"`, `"ancova"`, or `"lin"`.
 #' @param treated Treated level for a nonnumeric treatment column.
-#' @param se_type DIM standard error: `"neyman"` or `"ding"`; regression
-#'   estimators use `"hc2"`.
+#' @param se_type DIM standard error: `"neyman"` or `"ding"`. Additive ANCOVA
+#'   and Lin estimators use the HC2 Eicker-Huber-White standard error
+#'   (`"hc2"`) computed with [sandwich::vcovHC()].
 #' @param level Confidence level for the design-aware interval, strictly between
 #'   0 and 1.
 #' @param integration_tol Relative tolerance for the ReM interval calculation.
 #' @return An object of class `rerand_estimate`.
+#' @references
+#' Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
+#' *Journal of the Royal Statistical Society: Series B*, 82(1), 241-268.
+#' doi:10.1111/rssb.12353.
+#'
+#' MacKinnon, J. G. and White, H. (1985). Some heteroskedasticity-consistent
+#' covariance matrix estimators with improved finite sample properties.
+#' *Journal of Econometrics*, 29(3), 305-325.
+#' doi:10.1016/0304-4076(85)90158-7.
+#' @examples
+#' set.seed(1)
+#' covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+#' design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
+#' assignment <- rerand_assign(design, seed = 2, engine = "R")
+#' outcome <- 1 + assignment$Z + covariates$x1 + rnorm(40)
+#'
+#' dim_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+#' lin_fit <- rerand_estimate(
+#'   assignment, outcome, formula = Y ~ Z * (x1 + x2), se_type = "hc2"
+#' )
+#' c(dim = dim_fit$standard_error, lin_hc2 = lin_fit$standard_error)
 #' @export
 rerand_estimate <- function(assignment, outcome = NULL, formula = NULL,
                             treatment = NULL, covariates = NULL,

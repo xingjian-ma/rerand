@@ -30,3 +30,18 @@ An object of class \code{rerand_test}.
 \description{
 Test a treatment effect under the assignment design
 }
+\examples{
+set.seed(1)
+covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+design <- rerand_design(covariates, n_treat = 20, accept_prob = 0.5)
+assignment <- rerand_assign(design, seed = 2, engine = "R")
+outcome <- assignment$Z + covariates$x1 + rnorm(40)
+estimate <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+rerand_test(estimate, null = 0, alternative = "two.sided")
+}
+\references{
+Li, X., Ding, P. and Rubin, D. B. (2018). Asymptotic theory of
+rerandomization in treatment-control experiments. \emph{Proceedings of the
+National Academy of Sciences}, 115(37), 9157-9162.
+doi:10.1073/pnas.1808191115.
+}

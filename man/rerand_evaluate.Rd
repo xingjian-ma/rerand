@@ -29,3 +29,31 @@ potential outcomes are available. It is generally not applicable to an
 observed experiment because one potential outcome is unobserved for each
 unit.
 }
+\examples{
+set.seed(1)
+n <- 40
+covariates <- data.frame(x1 = rnorm(n), x2 = rnorm(n))
+potential_outcomes <- data.frame(
+  Y0 = covariates$x1 + rnorm(n),
+  Y1 = 1 + covariates$x1 + rnorm(n)
+)
+design <- rerand_design(covariates, n_treat = 20, accept_prob = 0.5)
+assignment <- rerand_assign(design, seed = 2, engine = "R")
+outcome <- ifelse(assignment$Z == 1, potential_outcomes$Y1,
+                  potential_outcomes$Y0)
+estimate <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+rerand_evaluate(
+  estimate, potential_outcomes,
+  potential_outcomes = c(control = "Y0", treated = "Y1")
+)
+}
+\references{
+Li, X., Ding, P. and Rubin, D. B. (2018). Asymptotic theory of
+rerandomization in treatment-control experiments. \emph{Proceedings of the
+National Academy of Sciences}, 115(37), 9157-9162.
+doi:10.1073/pnas.1808191115.
+
+Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
+\emph{Journal of the Royal Statistical Society: Series B}, 82(1), 241-268.
+doi:10.1111/rssb.12353.
+}

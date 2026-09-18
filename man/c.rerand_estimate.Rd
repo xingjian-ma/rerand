@@ -17,3 +17,13 @@ A named estimate collection.
 \description{
 Combine estimate objects for comparison
 }
+\examples{
+set.seed(1)
+covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
+assignment <- rerand_assign(design, seed = 2, engine = "R")
+outcome <- assignment$Z + covariates$x1 + rnorm(40)
+dim_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+ancova_fit <- rerand_estimate(assignment, outcome, formula = Y ~ Z + x1 + x2)
+c(dim = dim_fit, ancova = ancova_fit)
+}

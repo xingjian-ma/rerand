@@ -29,3 +29,10 @@
 \description{
 Return design data with a treatment-assignment column
 }
+\examples{
+set.seed(1)
+covariates <- data.frame(x1 = rnorm(40), x2 = rnorm(40))
+design <- rerand_design(covariates, n_treat = 20, accept_prob = 1)
+assignment <- rerand_assign(design, seed = 2, engine = "R")
+head(as.data.frame(assignment, treatment = "Z"))
+}

@@ -239,6 +239,32 @@
 #' @param integration_tol Relative tolerance for ReM distribution calculations.
 #' @return An object of class `rerand_evaluation`. Its `results` component has
 #'   `estimated` and `theoretical` rows.
+#' @references
+#' Li, X., Ding, P. and Rubin, D. B. (2018). Asymptotic theory of
+#' rerandomization in treatment-control experiments. *Proceedings of the
+#' National Academy of Sciences*, 115(37), 9157-9162.
+#' doi:10.1073/pnas.1808191115.
+#'
+#' Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
+#' *Journal of the Royal Statistical Society: Series B*, 82(1), 241-268.
+#' doi:10.1111/rssb.12353.
+#' @examples
+#' set.seed(1)
+#' n <- 40
+#' covariates <- data.frame(x1 = rnorm(n), x2 = rnorm(n))
+#' potential_outcomes <- data.frame(
+#'   Y0 = covariates$x1 + rnorm(n),
+#'   Y1 = 1 + covariates$x1 + rnorm(n)
+#' )
+#' design <- rerand_design(covariates, n_treat = 20, accept_prob = 0.5)
+#' assignment <- rerand_assign(design, seed = 2, engine = "R")
+#' outcome <- ifelse(assignment$Z == 1, potential_outcomes$Y1,
+#'                   potential_outcomes$Y0)
+#' estimate <- rerand_estimate(assignment, outcome, formula = Y ~ Z)
+#' rerand_evaluate(
+#'   estimate, potential_outcomes,
+#'   potential_outcomes = c(control = "Y0", treated = "Y1")
+#' )
 #' @export
 rerand_evaluate <- function(object, newdata, potential_outcomes,
                             integration_tol = 1e-8) {
