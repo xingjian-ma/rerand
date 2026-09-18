@@ -1,10 +1,17 @@
 ---
 type: log
 project: rerand
-updated: 2026-09-15
+updated: 2026-09-17
 ---
 
 # Project Log
+
+## 2026-09-17
+
+- Added reproducible help-page examples and references.
+- Simplified comparison to `rerand_compare(...)` with named estimates, and
+  removed the `c.rerand_estimate()` and `as.data.frame.rerand_assignment()`
+  S3 methods and their help pages.
 
 ## 2026-09-15
 
