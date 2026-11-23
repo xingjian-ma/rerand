@@ -62,12 +62,18 @@
 
 #' Test a treatment effect under the assignment design
 #'
+#' @details
+#' Lin tests use a standard normal reference distribution with the HC2
+#' standard error under both complete randomization and rerandomization.
+#' See [rerand_estimate()] for details.
+#'
 #' @param estimate A `rerand_estimate` object.
 #' @param null Null value of the average treatment effect.
 #' @param alternative Alternative hypothesis: `"greater"`, `"less"`, or
 #'   `"two.sided"`.
 #' @param alpha Significance level, strictly between 0 and 1.
-#' @param integration_tol Relative tolerance for ReM distribution calculations.
+#' @param integration_tol Relative tolerance for tests that use the ReM
+#'   mixture distribution.
 #' @return An object of class `rerand_test`.
 #' @references
 #' Li, X., Ding, P. and Rubin, D. B. (2018). Asymptotic theory of

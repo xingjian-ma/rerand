@@ -44,7 +44,8 @@ and Lin estimators use the HC2 Eicker-Huber-White standard error
 \item{level}{Confidence level for the design-aware interval, strictly between
 0 and 1.}
 
-\item{integration_tol}{Relative tolerance for the ReM interval calculation.}
+\item{integration_tol}{Relative tolerance for intervals that use the ReM
+mixture distribution.}
 }
 \value{
 An object of class \code{rerand_estimate}.
@@ -55,6 +56,13 @@ difference-in-means, \code{Y ~ Z + x} is additive ANCOVA, and
 \code{Y ~ Z * (x1 + x2)} is Lin's fully interacted estimator. Selector mode uses
 string column names and an explicit \code{estimator}. ANCOVA and Lin estimates
 use HC2 Eicker-Huber-White standard errors.
+}
+\details{
+Lin confidence intervals use normal quantiles and HC2 standard errors under
+both complete randomization and Mahalanobis rerandomization. Under the
+conditions of Li and Ding (2020), these intervals are asymptotically
+conservative, including when the Lin adjustment covariates differ from
+the design covariates.
 }
 \examples{
 set.seed(1)

@@ -47,12 +47,21 @@ test_that("estimate includes design-aware confidence intervals", {
       rem$assignment, rem$data$Y, formula = Y ~ Z * (x1 + x2)
     )
   )
-  for (estimate in rem_estimates) {
+  for (estimate in rem_estimates[c("dim", "ancova")]) {
     expect_equal(estimate$reference_distribution, "rem")
     expect_true(is.finite(estimate$R2_hat))
     expect_true(is.finite(estimate$critical_value))
     expect_true(all(is.finite(estimate$interval)))
   }
+
+  lin <- rem_estimates$lin
+  expect_identical(lin$design_method, "rem")
+  expect_identical(lin$reference_distribution, "normal")
+  expect_null(lin$R2_hat)
+  expect_equal(
+    as.numeric(confint(lin)),
+    lin$estimate + c(-1, 1) * stats::qnorm(0.975) * lin$standard_error
+  )
 })
 
 test_that("estimate fixes the confidence level", {

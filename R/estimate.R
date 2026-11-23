@@ -7,6 +7,13 @@
 #' string column names and an explicit `estimator`. ANCOVA and Lin estimates
 #' use HC2 Eicker-Huber-White standard errors.
 #'
+#' @details
+#' Lin confidence intervals use normal quantiles and HC2 standard errors under
+#' both complete randomization and Mahalanobis rerandomization. Under the
+#' conditions of Li and Ding (2020), these intervals are asymptotically
+#' conservative, including when the Lin adjustment covariates differ from
+#' the design covariates.
+#'
 #' @param assignment A `rerand_assignment` object created by [rerand_assign()].
 #' @param outcome Optional observed outcome. In formula mode, a numeric vector
 #'   is added to the assignment data under the formula response name. In selector
@@ -24,7 +31,8 @@
 #'   (`"hc2"`) computed with [sandwich::vcovHC()].
 #' @param level Confidence level for the design-aware interval, strictly between
 #'   0 and 1.
-#' @param integration_tol Relative tolerance for the ReM interval calculation.
+#' @param integration_tol Relative tolerance for intervals that use the ReM
+#'   mixture distribution.
 #' @return An object of class `rerand_estimate`.
 #' @references
 #' Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
@@ -696,7 +704,7 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   if (!design_method %in% c("cre", "rem")) {
     stop("estimate has an unsupported design method.", call. = FALSE)
   }
-  if (design_method == "cre") {
+  if (design_method == "cre" || estimate$estimator == "lin") {
     return(list(
       distribution = "normal",
       scale = estimate$standard_error,

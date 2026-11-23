@@ -182,12 +182,11 @@
   theoretical_interval <- .evaluation_interval(
     estimate, theoretical, integration_tol
   )
-  observed_reference <- .estimate_reference(estimate)
   data.frame(
     point_estimate = c(estimate$estimate, theoretical$estimand),
     variance = c(estimate$standard_error^2, theoretical$variance),
     R2 = c(
-      if (is.null(observed_reference$R2_hat)) NA_real_ else observed_reference$R2_hat,
+      if (is.null(estimate$R2_hat)) NA_real_ else estimate$R2_hat,
       if (is.null(theoretical$R2)) NA_real_ else theoretical$R2
     ),
     lower = c(estimate$interval[1L, 1L], theoretical_interval$interval[1L, 1L]),
@@ -230,6 +229,15 @@
 #' potential outcomes are available. It is generally not applicable to an
 #' observed experiment because one potential outcome is unobserved for each
 #' unit.
+#'
+#' @details
+#' For Lin under rerandomization, the estimated row reports the stored
+#' analysis. Its `R2` is `NA` for normal HC2 inference. The theoretical row
+#' uses both potential outcomes, adjusted by their separate population
+#' regression slopes. Its `R2` measures the proportion of the adjusted
+#' estimator's variance under complete randomization explained by imbalance
+#' in the design covariates. The theoretical interval or test uses this
+#' mixture parameter and the design threshold.
 #'
 #' @param object A `rerand_estimate` or `rerand_test` object.
 #' @param newdata A data frame containing the potential-outcome columns, with

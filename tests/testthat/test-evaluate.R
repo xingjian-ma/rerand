@@ -130,6 +130,49 @@ test_that("ReM theoretical quantities match the input design and estimator", {
   expect_true(evaluation$results["theoretical", "p_value"] <= 1)
 })
 
+test_that("Lin normal HC2 inference and theoretical ReM evaluation differ", {
+  covariates <- expand.grid(x = c(-1, 1), w = c(-1, 1), noise = c(-1, 1))
+  covariates <- covariates[rep(seq_len(nrow(covariates)), each = 10), ]
+  n <- nrow(covariates)
+  accept_prob <- 0.1
+  design <- rerand_design(
+    covariates, n_treat = n / 2, formula = ~ x, accept_prob = accept_prob
+  )
+  y0 <- with(covariates, 2 * x + 3 * w + noise)
+  potential <- data.frame(Y0 = y0, Y1 = y0 + 1)
+  mapping <- c(control = "Y0", treated = "Y1")
+  # Adjusting for w leaves 2*x + noise, with variance 5*var(x).
+  expected_r2 <- 4 / 5
+  expected_cre_variance <- 4 * stats::var(2 * covariates$x + covariates$noise) / n
+  nu <- stats::pchisq(stats::qchisq(accept_prob, df = 1), df = 3) / accept_prob
+  expected_rem_variance <- expected_cre_variance * (1 - (1 - nu) * expected_r2)
+
+  for (engine in c("R", "cpp")) {
+    assignment <- rerand_assign(design, seed = 41, engine = engine)
+    observed <- y0 + assignment$Z
+    fit <- rerand_estimate(assignment, observed, formula = Y ~ Z * (w))
+    selector <- rerand_estimate(
+      assignment, observed, covariates = "w", estimator = "lin"
+    )
+    test <- rerand_test(fit, null = 1, alternative = "two.sided")
+    fit_evaluation <- rerand_evaluate(fit, potential, mapping)
+    test_evaluation <- rerand_evaluate(test, potential, mapping)
+
+    expect_equal(confint(selector), confint(fit))
+    expect_identical(test$reference_distribution, "normal")
+    expect_equal(test$statistic, (fit$estimate - 1) / fit$standard_error)
+    expect_equal(test$p_value, 2 * stats::pnorm(-abs(test$statistic)))
+    expect_equal(test$critical_value, stats::qnorm(0.975))
+    expect_identical(fit_evaluation$results["estimated", "R2"], NA_real_)
+    expect_equal(fit_evaluation$theoretical_unadjusted_variance, expected_cre_variance)
+    expect_equal(fit_evaluation$theoretical_variance, expected_rem_variance)
+    expect_equal(fit_evaluation$results["theoretical", "R2"], expected_r2)
+    expect_identical(test_evaluation$results["estimated", "R2"], NA_real_)
+    expect_equal(test_evaluation$results["theoretical", "R2"], expected_r2)
+    expect_lt(test_evaluation$results["theoretical", "critical_value"], test$critical_value)
+  }
+})
+
 test_that("evaluation validates input objects and potential outcomes", {
   inputs <- make_evaluation_inputs()
   comparison <- rerand_compare(

@@ -100,7 +100,9 @@ lin_fit
 ```
 
 Each estimate contains its point estimate, estimated standard error, and
-design-aware interval. Pass named estimates to compare the observed analyses.
+confidence interval. Lin uses normal quantiles and the HC2 standard error
+under both complete randomization and ReM. Pass named estimates to compare
+the observed analyses.
 
 ```{r intervals-and-comparison}
 confint(dim_fit)
@@ -112,8 +114,9 @@ rerand_compare(dim = dim_fit, ancova = ancova_fit, lin = lin_fit)
 
 ## Test the estimand
 
-`rerand_test()` uses the accepted design's reference distribution. Under
-ReM, this is the rerandomization mixture distribution.
+`rerand_test()` uses the same reference distribution as the confidence
+interval. Under ReM, the difference-in-means test uses the rerandomization
+mixture and the Lin test uses the standard normal distribution.
 
 ```{r tests}
 dim_test <- rerand_test(dim_fit, null = 0, alternative = "two.sided")
@@ -127,10 +130,11 @@ lin_test
 
 For an estimate input, `rerand_evaluate()` compares the observed point
 estimate, estimated variance, and stored interval with the matching
-finite-population asymptotic theoretical quantities. The ReM theoretical
-result uses the true finite-population mixture parameter rather than its
-sample estimate. The output has `estimated` and `theoretical` rows, with a
-shared `point_estimate` column.
+finite-population asymptotic theoretical quantities. For Lin under ReM, the
+`estimated` row reports normal HC2 inference and has `NA` for `R2`. The
+`theoretical` row uses both potential outcomes to calculate the mixture
+parameter after Lin adjustment and the corresponding ReM variance and
+interval. The output includes a shared `point_estimate` column.
 
 ```{r estimate-theoretical}
 dim_theoretical <- rerand_evaluate(

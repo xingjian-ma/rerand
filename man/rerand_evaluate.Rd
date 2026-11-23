@@ -29,6 +29,15 @@ potential outcomes are available. It is generally not applicable to an
 observed experiment because one potential outcome is unobserved for each
 unit.
 }
+\details{
+For Lin under rerandomization, the estimated row reports the stored
+analysis. Its \code{R2} is \code{NA} for normal HC2 inference. The theoretical row
+uses both potential outcomes, adjusted by their separate population
+regression slopes. Its \code{R2} measures the proportion of the adjusted
+estimator's variance under complete randomization explained by imbalance
+in the design covariates. The theoretical interval or test uses this
+mixture parameter and the design threshold.
+}
 \examples{
 set.seed(1)
 n <- 40
