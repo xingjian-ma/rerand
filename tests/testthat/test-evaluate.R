@@ -39,6 +39,8 @@ make_evaluation_inputs <- function(accept_prob = 1) {
 test_that("estimate evaluation reports CRE theoretical quantities", {
   inputs <- make_evaluation_inputs()
   estimate <- inputs$estimates$dim
+  lin <- inputs$estimates$lin
+  expect_equal(lin$sampling_variance, lin$standard_error^2)
   evaluation <- rerand:::rerand_evaluate(
     estimate, inputs$potential,
     potential_outcomes = c(control = "Y0", treated = "Y1")
@@ -120,6 +122,10 @@ test_that("ReM theoretical quantities match the input design and estimator", {
     expect_true(evaluation$theoretical_R2 <= 1)
   }
 
+  # The Lin fit includes all design covariates in this example.
+  lin <- inputs$estimates$lin
+  expect_equal(lin$sampling_variance, lin$standard_error^2)
+
   test <- rerand_test(inputs$estimates$lin, alternative = "greater")
   evaluation <- rerand:::rerand_evaluate(
     test, inputs$potential,
@@ -130,20 +136,24 @@ test_that("ReM theoretical quantities match the input design and estimator", {
   expect_true(evaluation$results["theoretical", "p_value"] <= 1)
 })
 
-test_that("Lin normal HC2 inference and theoretical ReM evaluation differ", {
+test_that("Lin uses residual-based ReM variance, quantiles and tails", {
   covariates <- expand.grid(x = c(-1, 1), w = c(-1, 1), noise = c(-1, 1))
   covariates <- covariates[rep(seq_len(nrow(covariates)), each = 10), ]
   n <- nrow(covariates)
+  n_treat <- 30L
+  r1 <- n_treat / n
+  r0 <- 1 - r1
   accept_prob <- 0.1
   design <- rerand_design(
-    covariates, n_treat = n / 2, formula = ~ x, accept_prob = accept_prob
+    covariates, n_treat = n_treat, formula = ~ x, accept_prob = accept_prob
   )
   y0 <- with(covariates, 2 * x + 3 * w + noise)
   potential <- data.frame(Y0 = y0, Y1 = y0 + 1)
   mapping <- c(control = "Y0", treated = "Y1")
   # Adjusting for w leaves 2*x + noise, with variance 5*var(x).
   expected_r2 <- 4 / 5
-  expected_cre_variance <- 4 * stats::var(2 * covariates$x + covariates$noise) / n
+  adjusted_variance <- stats::var(2 * covariates$x + covariates$noise)
+  expected_cre_variance <- (1 / r1 + 1 / r0) * adjusted_variance / n
   nu <- stats::pchisq(stats::qchisq(accept_prob, df = 1), df = 3) / accept_prob
   expected_rem_variance <- expected_cre_variance * (1 - (1 - nu) * expected_r2)
 
@@ -154,22 +164,68 @@ test_that("Lin normal HC2 inference and theoretical ReM evaluation differ", {
     selector <- rerand_estimate(
       assignment, observed, covariates = "w", estimator = "lin"
     )
-    test <- rerand_test(fit, null = 1, alternative = "two.sided")
+    null <- fit$estimate - 0.8 * fit$standard_error
+    test <- rerand_test(fit, null = null, alternative = "two.sided")
     fit_evaluation <- rerand_evaluate(fit, potential, mapping)
     test_evaluation <- rerand_evaluate(test, potential, mapping)
 
+    adjusted_covariance <- function(rows) {
+      x <- covariates$x[rows]
+      w <- covariates$w[rows]
+      y <- observed[rows]
+      stats::cov(x, y) - stats::cov(x, w) * stats::cov(w, y) / stats::var(w)
+    }
+    c1 <- adjusted_covariance(assignment$Z == 1)
+    c0 <- adjusted_covariance(assignment$Z == 0)
+    explained <- (c1^2 / r1 + c0^2 / r0 - (c1 - c0)^2) /
+      (n * stats::var(covariates$x))
+    estimated_r2 <- explained / fit$standard_error^2
+    expected_estimate <- fit$standard_error^2 - (1 - nu) * explained
+    limit <- sqrt(stats::qchisq(accept_prob, df = 1))
+    mixture_cdf <- function(value) {
+      stats::integrate(
+        function(x) {
+          stats::pnorm((value - sqrt(estimated_r2) * x) / sqrt(1 - estimated_r2)) *
+            stats::dnorm(x) / accept_prob
+        },
+        -limit, limit
+      )$value
+    }
+
+    expect_identical(fit$reference_distribution, "rem")
+    expect_equal(fit$R2_hat, estimated_r2)
+    expect_equal(fit$sampling_variance, expected_estimate)
+    expect_lt(fit$sampling_variance, fit$standard_error^2)
+    expect_equal(selector$sampling_variance, fit$sampling_variance)
+    expect_equal(fit_evaluation$results["estimated", "variance"], expected_estimate)
+    legacy_fit <- fit
+    legacy_fit$sampling_variance <- NULL
+    expect_equal(
+      rerand_evaluate(legacy_fit, potential, mapping)$results,
+      fit_evaluation$results
+    )
     expect_equal(confint(selector), confint(fit))
-    expect_identical(test$reference_distribution, "normal")
-    expect_equal(test$statistic, (fit$estimate - 1) / fit$standard_error)
-    expect_equal(test$p_value, 2 * stats::pnorm(-abs(test$statistic)))
-    expect_equal(test$critical_value, stats::qnorm(0.975))
-    expect_identical(fit_evaluation$results["estimated", "R2"], NA_real_)
+    expect_equal(
+      as.numeric(confint(fit)),
+      fit$estimate + c(-1, 1) * fit$critical_value * fit$standard_error
+    )
+    expect_equal(mixture_cdf(fit$critical_value), 0.975)
+    expect_lt(fit$critical_value, stats::qnorm(0.975))
+    expect_identical(test$reference_distribution, "rem")
+    expect_equal(test$statistic, 0.8)
+    expect_equal(test$p_value, 2 * mixture_cdf(-abs(test$statistic)))
+    expect_equal(test$critical_value, fit$critical_value)
+    expect_equal(fit_evaluation$results["estimated", "R2"], estimated_r2)
     expect_equal(fit_evaluation$theoretical_unadjusted_variance, expected_cre_variance)
     expect_equal(fit_evaluation$theoretical_variance, expected_rem_variance)
     expect_equal(fit_evaluation$results["theoretical", "R2"], expected_r2)
-    expect_identical(test_evaluation$results["estimated", "R2"], NA_real_)
+    expect_equal(test_evaluation$results["estimated", "R2"], estimated_r2)
     expect_equal(test_evaluation$results["theoretical", "R2"], expected_r2)
-    expect_lt(test_evaluation$results["theoretical", "critical_value"], test$critical_value)
+    legacy_fit$reference_distribution <- "normal"
+    legacy_fit$R2_hat <- NULL
+    legacy_test <- rerand_test(legacy_fit, null = null, alternative = "two.sided")
+    expect_identical(legacy_test$reference_distribution, "normal")
+    expect_equal(legacy_test$p_value, 2 * stats::pnorm(-0.8))
   }
 })
 

@@ -32,9 +32,9 @@ An object of class \code{rerand_test}.
 Test a treatment effect under the assignment design
 }
 \details{
-Lin tests use a standard normal reference distribution with the HC2
-standard error under both complete randomization and rerandomization.
-See \code{\link[=rerand_estimate]{rerand_estimate()}} for details.
+Lin tests use the HC2 standard error and the same reference distribution
+as the confidence interval in the fitted estimate. See \code{\link[=rerand_estimate]{rerand_estimate()}}
+for details.
 }
 \examples{
 set.seed(1)

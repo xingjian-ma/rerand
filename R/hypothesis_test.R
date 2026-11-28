@@ -22,7 +22,7 @@
     if (value <= -limit) return(0)
     if (value >= limit) return(1)
     return(.integrate_d1(
-      function(x) as.numeric(x <= value), K, criterion, integration_tol
+      function(x) rep(1, length(x)), K, criterion, integration_tol, upper = value
     ))
   }
   standard_deviation <- sqrt(1 - R2)
@@ -63,9 +63,9 @@
 #' Test a treatment effect under the assignment design
 #'
 #' @details
-#' Lin tests use a standard normal reference distribution with the HC2
-#' standard error under both complete randomization and rerandomization.
-#' See [rerand_estimate()] for details.
+#' Lin tests use the HC2 standard error and the same reference distribution
+#' as the confidence interval in the fitted estimate. See [rerand_estimate()]
+#' for details.
 #'
 #' @param estimate A `rerand_estimate` object.
 #' @param null Null value of the average treatment effect.

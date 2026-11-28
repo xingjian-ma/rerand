@@ -48,7 +48,12 @@ and Lin estimators use the HC2 Eicker-Huber-White standard error
 mixture distribution.}
 }
 \value{
-An object of class \code{rerand_estimate}.
+An object of class \code{rerand_estimate}. Its \code{sampling_variance}
+estimates the sampling variance on the point-estimate scale.
+For Lin under ReM, it applies the estimated variance reduction from
+balancing the design covariates to the HC2 variance. The explained
+fraction is bounded by zero and one. The confidence interval and
+\code{\link[=rerand_test]{rerand_test()}} use the HC2 \code{standard_error} as their reference scale.
 }
 \description{
 Formula mode derives the estimator from the right-hand side: \code{Y ~ Z} is
@@ -58,11 +63,12 @@ string column names and an explicit \code{estimator}. ANCOVA and Lin estimates
 use HC2 Eicker-Huber-White standard errors.
 }
 \details{
-Lin confidence intervals use normal quantiles and HC2 standard errors under
-both complete randomization and Mahalanobis rerandomization. Under the
-conditions of Li and Ding (2020), these intervals are asymptotically
-conservative, including when the Lin adjustment covariates differ from
-the design covariates.
+Lin confidence intervals use the HC2 standard error as the reference
+scale. Under complete randomization they use normal quantiles. Under
+Mahalanobis rerandomization they use mixture quantiles based on the
+fraction of the HC2 variance explained by design covariate imbalance
+after Lin adjustment. This fraction is stored in \code{R2_hat}. When it is
+zero, the mixture gives normal quantiles.
 }
 \examples{
 set.seed(1)

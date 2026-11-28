@@ -111,29 +111,10 @@
 
   design_X <- .design_covariates(assignment, estimate$data)
   covariance <- .covariance(design_X)
-  control_covariate_covariance <- matrix(
-    stats::cov(residuals$control, design_X), nrow = 1L
-  )
-  treated_covariate_covariance <- matrix(
-    stats::cov(residuals$treated, design_X), nrow = 1L
-  )
-  treatment_effect_covariate_covariance <-
-    treated_covariate_covariance - control_covariate_covariance
-  control_projection <- as.numeric(
-    control_covariate_covariance %*% covariance$inverse %*%
-      t(control_covariate_covariance)
-  )
-  treated_projection <- as.numeric(
-    treated_covariate_covariance %*% covariance$inverse %*%
-      t(treated_covariate_covariance)
-  )
-  treatment_effect_projection <- as.numeric(
-    treatment_effect_covariate_covariance %*% covariance$inverse %*%
-      t(treatment_effect_covariate_covariance)
-  )
-  explained_variance <- (
-    treated_projection / r1 + control_projection / r0 -
-      treatment_effect_projection
+  explained_variance <- .covariate_explained_variance(
+    treated_covariance = stats::cov(residuals$treated, design_X),
+    control_covariance = stats::cov(residuals$control, design_X),
+    r1 = r1, r0 = r0, inverse = covariance$inverse
   ) / n
   R2 <- if (unadjusted_variance == 0) {
     if (abs(explained_variance) < 1e-10) 0 else {
@@ -182,9 +163,12 @@
   theoretical_interval <- .evaluation_interval(
     estimate, theoretical, integration_tol
   )
+  estimated_variance <- .or_else(
+    estimate$sampling_variance, .estimate_sampling_variance(estimate)
+  )
   data.frame(
     point_estimate = c(estimate$estimate, theoretical$estimand),
-    variance = c(estimate$standard_error^2, theoretical$variance),
+    variance = c(estimated_variance, theoretical$variance),
     R2 = c(
       if (is.null(estimate$R2_hat)) NA_real_ else estimate$R2_hat,
       if (is.null(theoretical$R2)) NA_real_ else theoretical$R2
@@ -231,10 +215,11 @@
 #' unit.
 #'
 #' @details
-#' For Lin under rerandomization, the estimated row reports the stored
-#' analysis. Its `R2` is `NA` for normal HC2 inference. The theoretical row
-#' uses both potential outcomes, adjusted by their separate population
-#' regression slopes. Its `R2` measures the proportion of the adjusted
+#' For Lin under rerandomization, the estimated row uses the sampling
+#' variance from [rerand_estimate()] and reports the fitted reference
+#' distribution's `R2`. The theoretical row uses both potential outcomes,
+#' adjusted by their separate population regression slopes. Its `R2`
+#' measures the proportion of the adjusted
 #' estimator's variance under complete randomization explained by imbalance
 #' in the design covariates. The theoretical interval or test uses this
 #' mixture parameter and the design threshold.

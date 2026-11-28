@@ -56,8 +56,8 @@ test_that("estimate includes design-aware confidence intervals", {
 
   lin <- rem_estimates$lin
   expect_identical(lin$design_method, "rem")
-  expect_identical(lin$reference_distribution, "normal")
-  expect_null(lin$R2_hat)
+  expect_identical(lin$reference_distribution, "rem")
+  expect_identical(lin$R2_hat, 0)
   expect_equal(
     as.numeric(confint(lin)),
     lin$estimate + c(-1, 1) * stats::qnorm(0.975) * lin$standard_error
@@ -74,6 +74,18 @@ test_that("estimate fixes the confidence level", {
   expect_error(rerand_estimate(
     inputs$assignment, inputs$data$Y, formula = Y ~ Z, level = 1
   ), "level")
+})
+
+test_that("the ReM reference handles a fully explained variance", {
+  criterion <- rerand_design(
+    data.frame(x = seq_len(40)), n_treat = 20, accept_prob = 0.2
+  )$criterion
+  reference <- list(distribution = "rem", R2_hat = 1, criterion = criterion)
+  probability <- 0.975
+  expected <- stats::qnorm(0.4 + probability * 0.2)
+  critical_value <- rerand:::.reference_quantile(reference, probability, 1e-8)
+  expect_equal(critical_value, expected)
+  expect_equal(rerand:::.reference_cdf(expected, reference, 1e-8), probability)
 })
 
 test_that("simulation quantile preserves the random seed", {

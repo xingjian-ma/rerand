@@ -8,11 +8,12 @@
 #' use HC2 Eicker-Huber-White standard errors.
 #'
 #' @details
-#' Lin confidence intervals use normal quantiles and HC2 standard errors under
-#' both complete randomization and Mahalanobis rerandomization. Under the
-#' conditions of Li and Ding (2020), these intervals are asymptotically
-#' conservative, including when the Lin adjustment covariates differ from
-#' the design covariates.
+#' Lin confidence intervals use the HC2 standard error as the reference
+#' scale. Under complete randomization they use normal quantiles. Under
+#' Mahalanobis rerandomization they use mixture quantiles based on the
+#' fraction of the HC2 variance explained by design covariate imbalance
+#' after Lin adjustment. This fraction is stored in `R2_hat`. When it is
+#' zero, the mixture gives normal quantiles.
 #'
 #' @param assignment A `rerand_assignment` object created by [rerand_assign()].
 #' @param outcome Optional observed outcome. In formula mode, a numeric vector
@@ -33,7 +34,12 @@
 #'   0 and 1.
 #' @param integration_tol Relative tolerance for intervals that use the ReM
 #'   mixture distribution.
-#' @return An object of class `rerand_estimate`.
+#' @return An object of class `rerand_estimate`. Its `sampling_variance`
+#'   estimates the sampling variance on the point-estimate scale.
+#'   For Lin under ReM, it applies the estimated variance reduction from
+#'   balancing the design covariates to the HC2 variance. The explained
+#'   fraction is bounded by zero and one. The confidence interval and
+#'   [rerand_test()] use the HC2 `standard_error` as their reference scale.
 #' @references
 #' Li, X. and Ding, P. (2020). Rerandomization and regression adjustment.
 #' *Journal of the Royal Statistical Society: Series B*, 82(1), 241-268.
@@ -127,6 +133,7 @@ rerand_estimate <- function(assignment, outcome = NULL, formula = NULL,
     analysis_covariates = if (is.null(analysis_X)) character() else colnames(analysis_X)
   )
   reference <- .estimate_reference(result)
+  result$sampling_variance <- .estimate_sampling_variance(result, reference$R2_hat)
   critical_value <- .reference_quantile(
     reference, probability = (1 + level) / 2,
     integration_tol = integration_tol
@@ -155,6 +162,18 @@ rerand_estimate <- function(assignment, outcome = NULL, formula = NULL,
   inverse <- MASS::ginv(covariance, tol = tol)
   list(X = X, centered = X_centered, covariance = covariance,
        inverse = inverse, rank = rank)
+}
+
+.covariate_explained_variance <- function(treated_covariance, control_covariance,
+                                          r1, r0, inverse = NULL) {
+  weighted_covariance <- r0 * as.numeric(treated_covariance) +
+    r1 * as.numeric(control_covariance)
+  projected_covariance <- if (is.null(inverse)) {
+    weighted_covariance
+  } else {
+    inverse %*% weighted_covariance
+  }
+  sum(weighted_covariance * projected_covariance) / (r1 * r0)
 }
 
 .correction_factor <- function(R2, criterion) {
@@ -416,14 +435,15 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   assignment$Z
 }
 
-.design_covariates <- function(assignment, data) {
+.design_covariates <- function(assignment, data, whitened = FALSE) {
   design <- assignment$design
+  X <- if (whitened) design$whitened else design$X
   if (!is.null(design$id_name)) {
     ids <- data[[design$id_name]]
     index <- match(ids, design$unit_id)
-    return(design$X[index, , drop = FALSE])
+    return(X[index, , drop = FALSE])
   }
-  design$X
+  X
 }
 
 .prepare_estimation_covariates <- function(data, covariate_formula) {
@@ -615,22 +635,22 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   S_tauX <- as.numeric((S_Y1X - S_Y0X) %*% S_inv %*% t(S_Y1X - S_Y0X))
   V_tt_hat_2 <- .clamp_variance(base$V_tt_hat_1 - S_tauX)
 
-  S_Y1_given_X <- as.numeric(S_Y1X %*% S_inv %*% t(S_Y1X))
-  S_Y0_given_X <- as.numeric(S_Y0X %*% S_inv %*% t(S_Y0X))
-  numerator <- S_Y0_given_X / r0 + S_Y1_given_X / r1 - S_tauX
-  R2_hat <- if (V_tt_hat_2 == 0) {
-    if (abs(numerator) < 1e-10) 0 else stop("R2_hat is undefined.", call. = FALSE)
+  explained_variance <- .covariate_explained_variance(S_Y1X, S_Y0X, r1, r0, S_inv)
+  r2_x <- if (V_tt_hat_2 == 0) {
+    if (abs(explained_variance) < 1e-10) 0 else {
+      stop("R2_hat is undefined.", call. = FALSE)
+    }
   } else {
-    numerator / V_tt_hat_2
+    explained_variance / V_tt_hat_2
   }
-  if (!is.finite(R2_hat) || R2_hat < -1e-8 || R2_hat > 1 + 1e-8) {
+  if (!is.finite(r2_x) || r2_x < -1e-8 || r2_x > 1 + 1e-8) {
     stop("The sample R2 estimate is outside its valid range.", call. = FALSE)
   }
-  R2_hat <- min(1, max(0, R2_hat))
-  correction_factor <- .correction_factor(R2_hat, criterion)
+  r2_x <- min(1, max(0, r2_x))
+  correction_factor <- .correction_factor(r2_x, criterion)
 
   base$V_tt_hat_2 <- V_tt_hat_2
-  base$R2_hat <- as.numeric(R2_hat)
+  base$R2_hat <- as.numeric(r2_x)
   base$v_K_a <- criterion$v_K_a
   base$correction_factor <- as.numeric(correction_factor)
   base
@@ -697,6 +717,40 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   list(tau_hat = coefficient, se_ehw = as.numeric(se_ehw), fit = fit)
 }
 
+.estimate_lin_r2 <- function(estimate) {
+  hc2_variance <- estimate$standard_error^2
+  if (hc2_variance == 0) {
+    return(0)
+  }
+
+  assignment <- estimate$assignment
+  treated <- .assignment_vector(assignment, estimate$data) == 1
+  r1 <- mean(treated)
+  r0 <- mean(!treated)
+  # Use the retained design coordinates, whose covariance is the identity.
+  X <- .design_covariates(assignment, estimate$data, whitened = TRUE)
+  residuals <- stats::residuals(estimate$fit)
+  treated_covariance <- stats::cov(X[treated, , drop = FALSE], residuals[treated])
+  control_covariance <- stats::cov(X[!treated, , drop = FALSE], residuals[!treated])
+  explained_variance <- .covariate_explained_variance(
+    treated_covariance, control_covariance, r1, r0
+  ) / estimate$n
+  # Bound the explained fraction when the sample covariance is noisy.
+  r2_w_x <- min(1, explained_variance / hc2_variance)
+  # Residual covariances with regressors can be nonzero due to roundoff.
+  if (r2_w_x <= .Machine$double.eps) 0 else r2_w_x
+}
+
+.estimate_sampling_variance <- function(estimate, r2_w_x = NULL) {
+  variance <- estimate$standard_error^2
+  if (estimate$estimator != "lin" || estimate$design_method != "rem") {
+    return(variance)
+  }
+  r2_w_x <- .or_else(r2_w_x, .estimate_lin_r2(estimate))
+  assignment <- estimate$assignment
+  variance * .correction_factor(r2_w_x, assignment$design$criterion)
+}
+
 # Internal reference-distribution helpers.
 
 .estimate_reference <- function(estimate) {
@@ -704,12 +758,23 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   if (!design_method %in% c("cre", "rem")) {
     stop("estimate has an unsupported design method.", call. = FALSE)
   }
-  if (design_method == "cre" || estimate$estimator == "lin") {
+  is_lin <- estimate$estimator == "lin"
+  # Keep tests consistent with the stored interval on older normal Lin fits.
+  if (design_method == "cre" ||
+      (is_lin && identical(estimate$reference_distribution, "normal"))) {
     return(list(
       distribution = "normal",
       scale = estimate$standard_error,
       R2_hat = NULL,
       criterion = NULL
+    ))
+  }
+  if (is_lin) {
+    return(list(
+      distribution = "rem",
+      scale = estimate$standard_error,
+      R2_hat = .or_else(estimate$R2_hat, .estimate_lin_r2(estimate)),
+      criterion = estimate$assignment$design$criterion
     ))
   }
   r2_stats <- if (estimate$estimator != "dim") {
@@ -762,8 +827,7 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
 }
 
 .integrate_d1 <- function(function_to_integrate, K, criterion,
-                          integration_tol) {
-  limit <- sqrt(criterion$threshold)
+                          integration_tol, upper = sqrt(criterion$threshold)) {
   stats::integrate(
     function(x) {
       function_to_integrate(x) * .truncated_d1_density(
@@ -771,32 +835,20 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
         acceptance_mass = criterion$acceptance_mass
       )
     },
-    lower = -limit, upper = limit, rel.tol = integration_tol,
+    lower = -sqrt(criterion$threshold), upper = upper, rel.tol = integration_tol,
     subdivisions = 2000L
   )$value
 }
 
 .quantile_integration <- function(R2, K, criterion, alpha, integration_tol) {
   if (criterion$acceptance_mass == 1 || R2 == 0) return(stats::qnorm(alpha))
-  if (R2 == 1) {
-    limit <- sqrt(criterion$threshold)
-    return(stats::uniroot(
-      function(value) .integrate_d1(
-        function(x) as.numeric(x <= value), K, criterion, integration_tol
-      ) - alpha,
-      interval = c(-limit, limit), tol = integration_tol
-    )$root)
+  upper <- if (R2 == 1) {
+    sqrt(criterion$threshold)
+  } else {
+    max(8, sqrt(R2 * criterion$threshold) + 8 * sqrt(1 - R2))
   }
-  standard_deviation <- sqrt(1 - R2)
-  cdf <- function(value) {
-    .integrate_d1(
-      function(x) stats::pnorm((value - sqrt(R2) * x) / standard_deviation),
-      K, criterion, integration_tol
-    )
-  }
-  upper <- max(8, sqrt(R2 * criterion$threshold) + 8 * standard_deviation)
   stats::uniroot(
-    function(value) cdf(value) - alpha,
+    function(value) .rem_cdf(value, R2, K, criterion, integration_tol) - alpha,
     interval = c(-upper, upper), tol = integration_tol
   )$root
 }
