@@ -145,3 +145,24 @@ test_that("estimate is assignment-first and supports stored or supplied outcomes
   expect_equal(vector_selector$outcome_name, "outcome")
   expect_false("Y" %in% names(inputs$assignment$design$data))
 })
+
+test_that("estimation rejects an unsuccessful realized ReM assignment", {
+  design <- rerand_design(data.frame(x = 1:8), n_treat = 3, threshold = 1e-6)
+  outcome <- c(1, 3, 0, 2, 4, 7, 5, 0)
+  for (engine in c("R", "cpp")) {
+    expect_warning(
+      assignment <- rerand_assign(
+        design, max_tries = 3L, seed = 1L, engine = engine, on_failure = "warn"
+      ),
+      "Maximum tries"
+    )
+    expect_false(assignment$accepted)
+    expect_gt(assignment$mahalanobis, design$criterion$threshold)
+    for (formula in list(Y ~ Z, Y ~ Z + x, Y ~ Z * (x))) {
+      expect_error(
+        rerand_estimate(assignment, outcome, formula),
+        "did not meet the balance criterion"
+      )
+    }
+  }
+})

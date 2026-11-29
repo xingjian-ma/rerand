@@ -18,7 +18,9 @@ rerand_estimate(
 )
 }
 \arguments{
-\item{assignment}{A \code{rerand_assignment} object created by \code{\link[=rerand_assign]{rerand_assign()}}.}
+\item{assignment}{A \code{rerand_assignment} object created by \code{\link[=rerand_assign]{rerand_assign()}}.
+Under rerandomization, its realized assignment must have met the balance
+criterion.}
 
 \item{outcome}{Optional observed outcome. In formula mode, a numeric vector
 is added to the assignment data under the formula response name. In selector

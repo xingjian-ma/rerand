@@ -17,6 +17,8 @@
 #' estimated fraction is zero, the mixture gives normal quantiles.
 #'
 #' @param assignment A `rerand_assignment` object created by [rerand_assign()].
+#'   Under rerandomization, its realized assignment must have met the balance
+#'   criterion.
 #' @param outcome Optional observed outcome. In formula mode, a numeric vector
 #'   is added to the assignment data under the formula response name. In selector
 #'   mode, a character scalar selects an existing outcome column and a numeric
@@ -304,6 +306,10 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   }
   if (!inherits(assignment$design, "rerand_design")) {
     stop("assignment does not contain a valid rerand_design object.", call. = FALSE)
+  }
+  if (identical(assignment$design_method, "rem") && !isTRUE(assignment$accepted)) {
+    stop("The realized ReM assignment did not meet the balance criterion.",
+         call. = FALSE)
   }
   invisible(assignment)
 }

@@ -29,7 +29,9 @@ number of draws without an accepted assignment.}
 
 \item{engine}{Either \code{"cpp"} or \code{"R"}.}
 
-\item{on_failure}{Whether to error or warn after exhausting \code{max_tries}.}
+\item{on_failure}{Whether to error or warn after exhausting \code{max_tries}.
+With \code{"warn"}, unsuccessful draws remain in the returned diagnostics.
+\code{\link[=rerand_estimate]{rerand_estimate()}} requires an accepted realized ReM assignment.}
 }
 \value{
 An object of class \code{rerand_assignment}.

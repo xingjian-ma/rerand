@@ -13,6 +13,8 @@
 #' @param seed Optional integer seed.
 #' @param engine Either `"cpp"` or `"R"`.
 #' @param on_failure Whether to error or warn after exhausting `max_tries`.
+#'   With `"warn"`, unsuccessful draws remain in the returned diagnostics.
+#'   [rerand_estimate()] requires an accepted realized ReM assignment.
 #' @return An object of class `rerand_assignment`.
 #' @references
 #' Morgan, K. L. and Rubin, D. B. (2012). Rerandomization to improve covariate
