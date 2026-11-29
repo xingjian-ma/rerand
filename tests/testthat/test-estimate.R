@@ -199,3 +199,32 @@ test_that("estimation keeps outcome and treatment out of covariate adjustment", 
     "Treatment terms may not appear"
   )
 })
+
+test_that("selectors use literal column names for covariate adjustment", {
+  inputs <- make_estimate_data(accept_prob = 0.3)
+  assignment <- inputs$assignment
+  data <- assignment$design$data
+  data$a <- inputs$data$x1
+  data$b <- inputs$data$x2
+  data[["a-b"]] <- inputs$data$x3
+  data[["pre score"]] <- data$a^2
+  data[["."]] <- data$a * data$b
+  assignment$design$data <- data
+  outcome <- inputs$data$Y
+  formulas <- list(
+    ancova = Y ~ Z + `a-b` + `pre score` + base::identity(.),
+    lin = Y ~ Z * (`a-b` + `pre score` + base::identity(.))
+  )
+  for (estimator in names(formulas)) {
+    formula_fit <- rerand_estimate(assignment, outcome, formulas[[estimator]])
+    selector_fit <- rerand_estimate(
+      assignment, outcome, covariates = c("a-b", "pre score", "."),
+      estimator = estimator
+    )
+    expect_equal(selector_fit$analysis_covariates, formula_fit$analysis_covariates)
+    expect_equal(selector_fit$estimate, formula_fit$estimate)
+    expect_equal(selector_fit$standard_error, formula_fit$standard_error)
+    expect_equal(selector_fit$R2_hat, formula_fit$R2_hat)
+    expect_equal(confint(selector_fit), confint(formula_fit))
+  }
+})

@@ -391,14 +391,6 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   expression
 }
 
-.make_covariate_formula <- function(terms, environment) {
-  if (length(terms) == 0L) {
-    return(NULL)
-  }
-  rhs <- Reduce(function(left, right) call("+", left, right), terms)
-  stats::as.formula(call("~", rhs), env = environment)
-}
-
 .assignment_vector <- function(assignment, data) {
   if (!inherits(assignment, "rerand_assignment")) {
     stop("assignment must be a rerand_assignment object.", call. = FALSE)
@@ -578,11 +570,7 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   parsed_treatment <- .parse_treatment(data[[treatment]], data, treated)
   Y_obs <- data[[outcome]]
   .validate_finite_numeric(Y_obs, "The outcome column")
-  covariate_formula <- if (length(covariates) == 0L) {
-    NULL
-  } else {
-    stats::reformulate(covariates)
-  }
+  covariate_formula <- .column_selection_formula(covariates)
   list(
     Y_obs = as.numeric(Y_obs),
     Z = parsed_treatment$Z,

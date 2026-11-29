@@ -23,6 +23,22 @@
   is.numeric(x) || is.logical(x) || is.factor(x) || is.character(x)
 }
 
+.make_covariate_formula <- function(terms, environment) {
+  if (length(terms) == 0L) {
+    return(NULL)
+  }
+  rhs <- Reduce(function(left, right) call("+", left, right), terms)
+  stats::as.formula(call("~", rhs), env = environment)
+}
+
+.column_selection_formula <- function(columns, environment = parent.frame()) {
+  terms <- lapply(columns, function(column) {
+    # A bare dot in a formula expands to all columns.
+    if (column == ".") quote(base::identity(.)) else as.name(column)
+  })
+  .make_covariate_formula(terms, environment)
+}
+
 .prepare_model_matrix <- function(data_frame, formula, id_name = NULL,
                                   formula_missing = FALSE) {
   if (formula_missing) {
@@ -37,8 +53,7 @@
       stop(sprintf("Unsupported covariate column type: %s.",
                    paste(selected[bad], collapse = ", ")), call. = FALSE)
     }
-    formula <- stats::reformulate(selected)
-    environment(formula) <- parent.frame()
+    formula <- .column_selection_formula(selected, parent.frame())
   } else {
     formula <- .validate_one_sided_formula(formula)
     variables <- all.vars(formula)

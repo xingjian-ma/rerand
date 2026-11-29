@@ -93,3 +93,16 @@ test_that("design preparation validates covariates and criteria", {
     "non-constant"
   )
 })
+
+test_that("default design covariates use literal column names", {
+  data <- make_design_data()
+  names(data) <- c("a", "b", "a-b")
+  data[["pre score"]] <- seq_len(nrow(data))
+  data[["."]] <- sin(seq_len(nrow(data)))
+  data$id <- paste0("u", seq_len(nrow(data)))
+
+  design <- rerand_design(data, n_treat = 20, id = "id", accept_prob = 0.2)
+
+  expect_equal(design$effective_rank, 5L)
+  expect_equal(unname(design$X), unname(as.matrix(data[setdiff(names(data), "id")])))
+})
