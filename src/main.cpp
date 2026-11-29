@@ -66,30 +66,3 @@ Rcpp::List design_cpp_core(const arma::mat& X,
     _["accepted"] = accepted
   );
 }
-
-// [[Rcpp::export]]
-double get_quantile_cpp(double R2, int K, double a, double alpha, int n_sim) {
-
-  double target_prob = 2.0 * alpha - 1.0;
-
-  arma::vec abs_dist(n_sim);
-  int count = 0;
-
-  while (count < n_sim) {
-    double d1 = R::rnorm(0, 1);
-    double w = (K > 1) ? R::rchisq((double)K - 1) : 0;
-
-    if ((d1 * d1 + w) <= a) {
-      double val = std::sqrt(R2) * d1 + std::sqrt(1.0 - R2) * R::rnorm(0, 1);
-      abs_dist(count) = std::abs(val);
-      count++;
-    }
-  }
-
-  arma::vec sorted_abs_dist = arma::sort(abs_dist);
-
-  int target_idx = (int)std::ceil(target_prob * n_sim) - 1;
-  if (target_idx < 0) target_idx = 0;
-
-  return sorted_abs_dist(target_idx);
-}

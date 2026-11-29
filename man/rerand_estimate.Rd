@@ -50,10 +50,10 @@ mixture distribution.}
 \value{
 An object of class \code{rerand_estimate}. Its \code{sampling_variance}
 estimates the sampling variance on the point-estimate scale.
-For Lin under ReM, it applies the estimated variance reduction from
-balancing the design covariates to the HC2 variance. The explained
-fraction is bounded by zero and one. The confidence interval and
-\code{\link[=rerand_test]{rerand_test()}} use the HC2 \code{standard_error} as their reference scale.
+Under ReM it applies the estimated variance reduction from balancing
+the design covariates to the baseline variance. The explained fraction
+is bounded by zero and one. For ANCOVA and Lin, the confidence interval
+and \code{\link[=rerand_test]{rerand_test()}} use the HC2 \code{standard_error} as their reference scale.
 }
 \description{
 Formula mode derives the estimator from the right-hand side: \code{Y ~ Z} is
@@ -63,12 +63,13 @@ string column names and an explicit \code{estimator}. ANCOVA and Lin estimates
 use HC2 Eicker-Huber-White standard errors.
 }
 \details{
-Lin confidence intervals use the HC2 standard error as the reference
-scale. Under complete randomization they use normal quantiles. Under
-Mahalanobis rerandomization they use mixture quantiles based on the
-fraction of the HC2 variance explained by design covariate imbalance
-after Lin adjustment. This fraction is stored in \code{R2_hat}. When it is
-zero, the mixture gives normal quantiles.
+Under complete randomization, confidence intervals use normal quantiles.
+Under Mahalanobis rerandomization they use mixture quantiles based on
+the estimated fraction of variance explained by design covariate imbalance,
+stored in \code{R2_hat}. DIM uses the original outcomes and the selected Neyman
+or Ding variance as the baseline. ANCOVA and Lin use residuals from their
+respective regressions and the HC2 variance as the baseline. When the
+estimated fraction is zero, the mixture gives normal quantiles.
 }
 \examples{
 set.seed(1)

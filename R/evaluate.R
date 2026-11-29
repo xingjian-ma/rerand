@@ -78,6 +78,26 @@
   )
 }
 
+.evaluation_r2 <- function(residuals, design_X, r1, r0, n, variance) {
+  covariance <- .covariance(design_X)
+  explained_variance <- .covariate_explained_variance(
+    treated_covariance = stats::cov(residuals$treated, design_X),
+    control_covariance = stats::cov(residuals$control, design_X),
+    r1 = r1, r0 = r0, inverse = covariance$inverse
+  ) / n
+  r2 <- if (variance == 0) {
+    if (abs(explained_variance) < 1e-10) 0 else {
+      stop("The theoretical ReM R2 is undefined.", call. = FALSE)
+    }
+  } else {
+    explained_variance / variance
+  }
+  if (!is.finite(r2) || r2 < -1e-8 || r2 > 1 + 1e-8) {
+    stop("The theoretical ReM R2 is outside its valid range.", call. = FALSE)
+  }
+  min(1, max(0, r2))
+}
+
 .evaluation_theoretical <- function(estimate, potential) {
   assignment <- estimate$assignment
   n <- estimate$n
@@ -93,75 +113,26 @@
   unadjusted_variance <- .clamp_variance(unadjusted_variance)
   estimand <- mean(potential$treated - potential$control)
 
-  if (estimate$design_method == "cre") {
-    reference <- list(
-      distribution = "normal",
-      scale = sqrt(unadjusted_variance),
-      R2_hat = NULL,
-      criterion = NULL
-    )
-    return(list(
-      estimand = as.numeric(estimand),
-      variance = unadjusted_variance,
-      unadjusted_variance = unadjusted_variance,
-      R2 = NULL,
-      reference = reference
-    ))
-  }
-
-  design_X <- .design_covariates(assignment, estimate$data)
-  covariance <- .covariance(design_X)
-  explained_variance <- .covariate_explained_variance(
-    treated_covariance = stats::cov(residuals$treated, design_X),
-    control_covariance = stats::cov(residuals$control, design_X),
-    r1 = r1, r0 = r0, inverse = covariance$inverse
-  ) / n
-  R2 <- if (unadjusted_variance == 0) {
-    if (abs(explained_variance) < 1e-10) 0 else {
-      stop("The theoretical ReM R2 is undefined.", call. = FALSE)
-    }
-  } else {
-    explained_variance / unadjusted_variance
-  }
-  if (!is.finite(R2) || R2 < -1e-8 || R2 > 1 + 1e-8) {
-    stop("The theoretical ReM R2 is outside its valid range.", call. = FALSE)
-  }
-  R2 <- min(1, max(0, R2))
   criterion <- assignment$design$criterion
-  variance <- unadjusted_variance * .correction_factor(R2, criterion)
-  reference <- list(
-    distribution = "rem",
-    scale = sqrt(unadjusted_variance),
-    R2_hat = R2,
-    criterion = criterion
-  )
+  r2 <- if (estimate$design_method == "rem") {
+    .evaluation_r2(
+      residuals, .design_covariates(assignment, estimate$data),
+      r1, r0, n, unadjusted_variance
+    )
+  }
+  reference <- .make_reference(sqrt(unadjusted_variance), criterion, r2)
   list(
     estimand = as.numeric(estimand),
-    variance = as.numeric(variance),
+    variance = .reference_variance(reference),
     unadjusted_variance = unadjusted_variance,
-    R2 = as.numeric(R2),
+    R2 = r2,
     reference = reference
   )
 }
 
-.evaluation_interval <- function(estimate, theoretical, integration_tol) {
-  critical_value <- .reference_quantile(
-    theoretical$reference, probability = (1 + estimate$level) / 2,
-    integration_tol = integration_tol
-  )
-  list(
-    critical_value = as.numeric(critical_value),
-    interval = matrix(
-      estimate$estimate + c(-1, 1) * critical_value * theoretical$reference$scale,
-      nrow = 1L,
-      dimnames = list("treatment", c("lower", "upper"))
-    )
-  )
-}
-
 .evaluate_estimate <- function(estimate, theoretical, integration_tol) {
-  theoretical_interval <- .evaluation_interval(
-    estimate, theoretical, integration_tol
+  theoretical_interval <- .reference_interval(
+    estimate$estimate, estimate$level, theoretical$reference, integration_tol
   )
   estimated_variance <- .or_else(
     estimate$sampling_variance, .estimate_sampling_variance(estimate)
@@ -215,14 +186,14 @@
 #' unit.
 #'
 #' @details
-#' For Lin under rerandomization, the estimated row uses the sampling
-#' variance from [rerand_estimate()] and reports the fitted reference
-#' distribution's `R2`. The theoretical row uses both potential outcomes,
-#' adjusted by their separate population regression slopes. Its `R2`
-#' measures the proportion of the adjusted
-#' estimator's variance under complete randomization explained by imbalance
-#' in the design covariates. The theoretical interval or test uses this
-#' mixture parameter and the design threshold.
+#' Under rerandomization, the estimated row reports the fitted reference
+#' distribution's `R2`. For an estimate input it also reports the sampling
+#' variance from [rerand_estimate()]. The theoretical row uses both
+#' potential outcomes, with population regression adjustment for ANCOVA
+#' and Lin. Its `R2` measures the proportion of the estimator's variance
+#' under complete randomization explained by imbalance in the design covariates.
+#' The theoretical interval or test uses this mixture parameter and the
+#' design threshold.
 #'
 #' @param object A `rerand_estimate` or `rerand_test` object.
 #' @param newdata A data frame containing the potential-outcome columns, with

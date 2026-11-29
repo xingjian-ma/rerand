@@ -69,27 +69,6 @@
   list(Z = as.numeric(Z), n_treat = n_treat, n_control = n_control)
 }
 
-.validate_simulation_inputs <- function(R2, K, alpha, n_sim) {
-  if (length(R2) != 1L || !is.numeric(R2) || !is.finite(R2) ||
-      R2 < 0 || R2 > 1) {
-    stop("R2 must be a finite number between 0 and 1.", call. = FALSE)
-  }
-  if (length(K) != 1L || !is.numeric(K) || !is.finite(K) || K < 1 ||
-      K != as.integer(K)) {
-    stop("K must be a positive integer.", call. = FALSE)
-  }
-  if (length(alpha) != 1L || !is.numeric(alpha) || !is.finite(alpha) ||
-      alpha <= 0.5 || alpha >= 1) {
-    stop("alpha must be strictly between 0.5 and 1.", call. = FALSE)
-  }
-  if (length(n_sim) != 1L || !is.numeric(n_sim) || !is.finite(n_sim) ||
-      n_sim < 1 || n_sim != as.integer(n_sim)) {
-    stop("n_sim must be a positive integer.", call. = FALSE)
-  }
-  list(R2 = as.numeric(R2), K = as.integer(K), alpha = as.numeric(alpha),
-       n_sim = as.integer(n_sim))
-}
-
 .validate_seed <- function(seed) {
   if (is.null(seed)) return(NULL)
   if (length(seed) != 1L || !is.numeric(seed) || !is.finite(seed) ||

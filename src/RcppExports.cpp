@@ -25,25 +25,9 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
-// get_quantile_cpp
-double get_quantile_cpp(double R2, int K, double a, double alpha, int n_sim);
-RcppExport SEXP _rerand_get_quantile_cpp(SEXP R2SEXP, SEXP KSEXP, SEXP aSEXP, SEXP alphaSEXP, SEXP n_simSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< double >::type R2(R2SEXP);
-    Rcpp::traits::input_parameter< int >::type K(KSEXP);
-    Rcpp::traits::input_parameter< double >::type a(aSEXP);
-    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
-    Rcpp::traits::input_parameter< int >::type n_sim(n_simSEXP);
-    rcpp_result_gen = Rcpp::wrap(get_quantile_cpp(R2, K, a, alpha, n_sim));
-    return rcpp_result_gen;
-END_RCPP
-}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_rerand_design_cpp_core", (DL_FUNC) &_rerand_design_cpp_core, 4},
-    {"_rerand_get_quantile_cpp", (DL_FUNC) &_rerand_get_quantile_cpp, 5},
     {NULL, NULL, 0}
 };
 

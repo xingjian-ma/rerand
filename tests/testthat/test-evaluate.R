@@ -161,6 +161,7 @@ test_that("Lin uses residual-based ReM variance, quantiles and tails", {
     assignment <- rerand_assign(design, seed = 41, engine = engine)
     observed <- y0 + assignment$Z
     fit <- rerand_estimate(assignment, observed, formula = Y ~ Z * (w))
+    ancova <- rerand_estimate(assignment, observed, formula = Y ~ Z + w)
     selector <- rerand_estimate(
       assignment, observed, covariates = "w", estimator = "lin"
     )
@@ -226,6 +227,22 @@ test_that("Lin uses residual-based ReM variance, quantiles and tails", {
     legacy_test <- rerand_test(legacy_fit, null = null, alternative = "two.sided")
     expect_identical(legacy_test$reference_distribution, "normal")
     expect_equal(legacy_test$p_value, 2 * stats::pnorm(-0.8))
+
+    ancova_residuals <- stats::residuals(stats::lm(
+      observed ~ assignment$Z + covariates$w
+    ))
+    treated <- assignment$Z == 1
+    adjusted_treated <- stats::cov(covariates$x[treated], ancova_residuals[treated])
+    adjusted_control <- stats::cov(covariates$x[!treated], ancova_residuals[!treated])
+    explained_ancova <- (r0 * adjusted_treated + r1 * adjusted_control)^2 /
+      (n * r0 * r1 * stats::var(covariates$x))
+    ancova_test <- rerand_test(ancova, null = null, alternative = "two.sided")
+    expect_equal(ancova$R2_hat, explained_ancova / ancova$standard_error^2)
+    expect_equal(
+      ancova$sampling_variance, ancova$standard_error^2 - (1 - nu) * explained_ancova
+    )
+    expect_equal(ancova_test$R2_hat, ancova$R2_hat)
+    expect_equal(ancova_test$critical_value, ancova$critical_value)
   }
 })
 

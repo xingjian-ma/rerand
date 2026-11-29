@@ -5,7 +5,3 @@ design_cpp_core <- function(X, n1, a, max_tries) {
     .Call(`_rerand_design_cpp_core`, X, n1, a, max_tries)
 }
 
-get_quantile_cpp <- function(R2, K, a, alpha, n_sim) {
-    .Call(`_rerand_get_quantile_cpp`, R2, K, a, alpha, n_sim)
-}
-

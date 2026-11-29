@@ -100,12 +100,12 @@ lin_fit
 ```
 
 Each estimate contains its point estimate, estimated standard error, and
-confidence interval. Lin uses the HC2 standard error as its reference scale.
-Under ReM, its mixture quantiles use the fraction of the HC2 variance
-explained by design covariate imbalance after Lin adjustment. In this
-example, Lin adjusts for all the design covariates, so this fraction is
-zero and the quantiles are normal. Pass named estimates to compare the
-observed analyses.
+confidence interval. Under ReM, DIM uses original outcomes to estimate
+the variance explained by design covariate imbalance. ANCOVA and Lin
+use residuals from their respective regressions, with HC2 as their
+reference scale. In this example, Lin adjusts for all design covariates,
+so its explained fraction is zero and its quantiles are normal.
+Pass named estimates to compare the observed analyses.
 
 ```{r intervals-and-comparison}
 confint(dim_fit)
@@ -118,8 +118,8 @@ rerand_compare(dim = dim_fit, ancova = ancova_fit, lin = lin_fit)
 ## Test the estimand
 
 `rerand_test()` uses the same reference distribution as the confidence
-interval. Under ReM, the difference-in-means and Lin tests each use the
-rerandomization mixture for their estimator.
+interval. Under ReM, each test uses the rerandomization mixture for its
+estimator.
 
 ```{r tests}
 dim_test <- rerand_test(dim_fit, null = 0, alternative = "two.sided")
@@ -133,14 +133,11 @@ lin_test
 
 For an estimate input, `rerand_evaluate()` compares the observed point
 estimate, estimated variance, and stored interval with the matching
-finite-population asymptotic theoretical quantities. For Lin under ReM, the
-`estimated` row takes `variance` from the fit's `sampling_variance`, which
-uses the design covariates and Lin residuals to estimate the ReM reduction
-from the HC2 variance. Its interval uses the mixture parameter reported in
-the estimated row's `R2`. The `theoretical` row uses both potential outcomes
-to calculate the mixture parameter after Lin adjustment and the corresponding
-ReM variance and interval. The output includes a shared `point_estimate`
-column.
+finite-population asymptotic theoretical quantities. The `estimated` row
+takes `variance` from the fit's `sampling_variance` and reports the mixture
+parameter in `R2` under ReM. The `theoretical` row uses both potential outcomes
+to calculate the corresponding variance and interval. The output includes
+a shared `point_estimate` column.
 
 ```{r estimate-theoretical}
 dim_theoretical <- rerand_evaluate(

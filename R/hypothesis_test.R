@@ -1,37 +1,3 @@
-# Internal reference-distribution CDF and hypothesis-test API.
-
-.reference_cdf <- function(value, reference, integration_tol) {
-  if (reference$distribution == "normal") {
-    return(stats::pnorm(value))
-  }
-  .rem_cdf(
-    value = value,
-    R2 = reference$R2_hat,
-    K = reference$criterion$K,
-    criterion = reference$criterion,
-    integration_tol = integration_tol
-  )
-}
-
-.rem_cdf <- function(value, R2, K, criterion, integration_tol) {
-  if (criterion$acceptance_mass == 1 || R2 == 0) {
-    return(stats::pnorm(value))
-  }
-  if (R2 == 1) {
-    limit <- sqrt(criterion$threshold)
-    if (value <= -limit) return(0)
-    if (value >= limit) return(1)
-    return(.integrate_d1(
-      function(x) rep(1, length(x)), K, criterion, integration_tol, upper = value
-    ))
-  }
-  standard_deviation <- sqrt(1 - R2)
-  .integrate_d1(
-    function(x) stats::pnorm((value - sqrt(R2) * x) / standard_deviation),
-    K, criterion, integration_tol
-  )
-}
-
 .test_summary_from_reference <- function(estimate, null, alternative, alpha,
                                          reference, integration_tol) {
   statistic <- (estimate - null) / reference$scale
@@ -63,9 +29,8 @@
 #' Test a treatment effect under the assignment design
 #'
 #' @details
-#' Lin tests use the HC2 standard error and the same reference distribution
-#' as the confidence interval in the fitted estimate. See [rerand_estimate()]
-#' for details.
+#' Tests use the same reference distribution and scale as the confidence
+#' interval in the fitted estimate. See [rerand_estimate()] for details.
 #'
 #' @param estimate A `rerand_estimate` object.
 #' @param null Null value of the average treatment effect.

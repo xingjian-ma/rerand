@@ -64,6 +64,41 @@ test_that("estimate includes design-aware confidence intervals", {
   )
 })
 
+test_that("DIM uses the selected baseline for its ReM variance and reference", {
+  set.seed(72)
+  n <- 100L
+  data <- data.frame(x = stats::rnorm(n))
+  for (accept_prob in c(1, 0.2)) {
+    design <- rerand_design(data, n_treat = 40, accept_prob = accept_prob)
+    assignment <- rerand_assign(design, seed = 10, engine = "R")
+    z <- assignment$Z == 1
+    y <- (1 + z) * data$x + stats::rnorm(n)
+    r1 <- mean(z)
+    r0 <- 1 - r1
+    c1 <- stats::cov(y[z], data$x[z])
+    c0 <- stats::cov(y[!z], data$x[!z])
+    x_variance <- stats::var(data$x)
+    neyman <- stats::var(y[z]) / r1 + stats::var(y[!z]) / r0
+    ding <- neyman - (c1 - c0)^2 / x_variance
+    explained <- (c1^2 / r1 + c0^2 / r0 - (c1 - c0)^2) / x_variance
+    for (se_type in c("neyman", "ding")) {
+      fit <- rerand_estimate(assignment, y, Y ~ Z, se_type = se_type)
+      test <- rerand_test(fit, alternative = "two.sided")
+      variance <- if (se_type == "neyman") neyman else ding
+      r2 <- if (accept_prob < 1) explained / variance
+      correction <- if (is.null(r2)) 1 else 1 - (1 - design$criterion$v_K_a) * r2
+      expect_equal(fit$sample_stats$explained_variance,
+                   if (accept_prob < 1) explained)
+      expect_equal(fit$R2_hat, r2)
+      expect_equal(test$R2_hat, r2)
+      expect_equal(test$standard_error^2, variance / n)
+      expect_equal(fit$sampling_variance, variance * correction / n)
+      expect_equal(fit$standard_error^2, fit$sampling_variance)
+      expect_equal(test$critical_value, fit$critical_value)
+    }
+  }
+})
+
 test_that("estimate fixes the confidence level", {
   inputs <- make_interval_data()
   estimate <- rerand_estimate(
@@ -86,20 +121,4 @@ test_that("the ReM reference handles a fully explained variance", {
   critical_value <- rerand:::.reference_quantile(reference, probability, 1e-8)
   expect_equal(critical_value, expected)
   expect_equal(rerand:::.reference_cdf(expected, reference, 1e-8), probability)
-})
-
-test_that("simulation quantile preserves the random seed", {
-  criterion <- rerand_design(
-    data.frame(x1 = rnorm(20), x2 = rnorm(20)),
-    n_treat = 10, accept_prob = 0.2
-  )$criterion
-  set.seed(22)
-  before <- .Random.seed
-  simulated <- rerand:::.quantile(
-    R2 = 0.4, K = criterion$K, threshold = criterion$threshold,
-    alpha = 0.975, method = "simulation", n_sim = 1000,
-    seed = 9, engine = "R"
-  )
-  expect_identical(.Random.seed, before)
-  expect_true(is.finite(simulated))
 })

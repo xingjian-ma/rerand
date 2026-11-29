@@ -30,14 +30,14 @@ observed experiment because one potential outcome is unobserved for each
 unit.
 }
 \details{
-For Lin under rerandomization, the estimated row uses the sampling
-variance from \code{\link[=rerand_estimate]{rerand_estimate()}} and reports the fitted reference
-distribution's \code{R2}. The theoretical row uses both potential outcomes,
-adjusted by their separate population regression slopes. Its \code{R2}
-measures the proportion of the adjusted
-estimator's variance under complete randomization explained by imbalance
-in the design covariates. The theoretical interval or test uses this
-mixture parameter and the design threshold.
+Under rerandomization, the estimated row reports the fitted reference
+distribution's \code{R2}. For an estimate input it also reports the sampling
+variance from \code{\link[=rerand_estimate]{rerand_estimate()}}. The theoretical row uses both
+potential outcomes, with population regression adjustment for ANCOVA
+and Lin. Its \code{R2} measures the proportion of the estimator's variance
+under complete randomization explained by imbalance in the design covariates.
+The theoretical interval or test uses this mixture parameter and the
+design threshold.
 }
 \examples{
 set.seed(1)
