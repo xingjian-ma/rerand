@@ -6,6 +6,9 @@
 #' `Y ~ Z * (x1 + x2)` is Lin's fully interacted estimator. Selector mode uses
 #' string column names and an explicit `estimator`. ANCOVA and Lin estimates
 #' use HC2 Eicker-Huber-White standard errors.
+#' The outcome and treatment must be distinct columns. Adjustment terms
+#' may not reference either of those columns or the realized assignment
+#' column `Z`.
 #'
 #' @details
 #' Under complete randomization, confidence intervals use normal quantiles.
@@ -476,6 +479,21 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   )
 }
 
+.validate_estimate_column_roles <- function(outcome_name, treatment_name, covariates) {
+  treatment_columns <- c(treatment_name, "Z")
+  if (outcome_name %in% treatment_columns) {
+    stop("Outcome and treatment must be distinct columns.", call. = FALSE)
+  }
+  if (any(treatment_columns %in% covariates)) {
+    stop("Treatment terms may not appear among the adjustment covariates.",
+         call. = FALSE)
+  }
+  if (outcome_name %in% covariates) {
+    stop("The outcome may not appear among the adjustment covariates.",
+         call. = FALSE)
+  }
+}
+
 .parse_formula <- function(formula, data, treated = NULL) {
   if (!inherits(formula, "formula") || length(formula) != 3L) {
     stop("formula must be a two-sided formula.", call. = FALSE)
@@ -523,23 +541,18 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   if (!treatment_name %in% names(data)) {
     stop("The treatment column is not found in data.", call. = FALSE)
   }
-  if (length(covariate_terms) > 0L && any(vapply(covariate_terms, function(term) {
-    treatment_name %in% all.vars(term)
-  }, logical(1)))) {
-    stop("Treatment terms may not appear among the adjustment covariates.",
-         call. = FALSE)
-  }
+  outcome_name <- as.character(response)
+  covariate_formula <- .make_covariate_formula(covariate_terms, environment(formula))
+  .validate_estimate_column_roles(outcome_name, treatment_name, all.vars(covariate_formula))
   parsed_treatment <- .parse_treatment(data[[treatment_name]], data, treated)
-  Y_obs <- data[[as.character(response)]]
+  Y_obs <- data[[outcome_name]]
   .validate_finite_numeric(Y_obs, "The outcome column")
   list(
     Y_obs = as.numeric(Y_obs),
     Z = parsed_treatment$Z,
-    outcome_name = as.character(response),
+    outcome_name = outcome_name,
     treatment_name = treatment_name,
-    covariate_formula = .make_covariate_formula(
-      covariate_terms, environment(formula)
-    ),
+    covariate_formula = covariate_formula,
     has_covariates = length(covariate_terms) > 0L,
     estimator = estimator
   )
@@ -557,10 +570,7 @@ confint.rerand_estimate <- function(object, parm, level = NULL, ...) {
   outcome <- .validate_column_selector(outcome, "outcome", data)
   treatment <- .validate_column_selector(treatment, "treatment", data)
   covariates <- .validate_covariate_selectors(covariates, data)
-  if (outcome == treatment || treatment %in% covariates || outcome %in% covariates) {
-    stop("outcome, treatment, and covariates must be distinct columns.",
-         call. = FALSE)
-  }
+  .validate_estimate_column_roles(outcome, treatment, covariates)
   if (estimator %in% c("ancova", "lin") && length(covariates) == 0L) {
     stop(sprintf("estimator = '%s' requires at least one covariate.", estimator),
          call. = FALSE)

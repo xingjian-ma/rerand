@@ -166,3 +166,36 @@ test_that("estimation rejects an unsuccessful realized ReM assignment", {
     }
   }
 })
+
+test_that("estimation keeps outcome and treatment out of covariate adjustment", {
+  inputs <- make_estimate_data()
+  assignment <- inputs$assignment
+  outcome <- inputs$data$Y
+  expect_error(
+    rerand_estimate(assignment, formula = Z ~ Z),
+    "Outcome and treatment must be distinct columns"
+  )
+  for (formula in list(Y ~ Z + Y, Y ~ Z + I(Y^2), Y ~ Z * (x1 + I(Y)))) {
+    expect_error(
+      rerand_estimate(assignment, outcome, formula),
+      "outcome may not appear among the adjustment covariates"
+    )
+  }
+  fit <- rerand_estimate(assignment, outcome, Y ~ Z + I(x1^2))
+  expect_true(is.finite(fit$standard_error))
+
+  assignment$design$data$group <- assignment$Z
+  expect_error(
+    rerand_estimate(assignment, formula = Z ~ group),
+    "Outcome and treatment must be distinct columns"
+  )
+  expect_error(
+    rerand_estimate(assignment, outcome, Y ~ group + I(Z^2)),
+    "Treatment terms may not appear"
+  )
+  expect_error(
+    rerand_estimate(assignment, outcome, treatment = "group",
+                    covariates = "Z", estimator = "ancova"),
+    "Treatment terms may not appear"
+  )
+})

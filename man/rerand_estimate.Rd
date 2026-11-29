@@ -63,6 +63,9 @@ difference-in-means, \code{Y ~ Z + x} is additive ANCOVA, and
 \code{Y ~ Z * (x1 + x2)} is Lin's fully interacted estimator. Selector mode uses
 string column names and an explicit \code{estimator}. ANCOVA and Lin estimates
 use HC2 Eicker-Huber-White standard errors.
+The outcome and treatment must be distinct columns. Adjustment terms
+may not reference either of those columns or the realized assignment
+column \code{Z}.
 }
 \details{
 Under complete randomization, confidence intervals use normal quantiles.
